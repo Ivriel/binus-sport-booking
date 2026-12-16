@@ -68,7 +68,8 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
           disabled={locked}
         />
         <p id="identifier-hint" className="text-xs text-ink-muted">
-          BINUS ID 11 karakter (BN + 9 digit). Login pertama kali? Gunakan email @binus.ac.id.
+          BINUS ID 11 karakter (BN + 9 digit). Login pertama kali? Gunakan email
+          @binus.ac.id.
         </p>
       </div>
 
@@ -85,7 +86,7 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
         className="h-11 w-full bg-brand text-base text-white hover:bg-brand-hover"
         disabled={locked}
       >
-        <PendingLabel pending={pending} idle="Masuk dengan Akun Microsoft" busy="Memproses…" />
+        <PendingLabel pending={pending} idle="Masuk" busy="Memproses…" />
       </Button>
     </form>
   );

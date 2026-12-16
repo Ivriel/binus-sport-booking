@@ -33,18 +33,23 @@ export function LogoutDialog() {
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => (pending ? undefined : setOpen(next))}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => (pending ? undefined : setOpen(next))}
+    >
       <AlertDialogTrigger asChild>
         <Button className="h-9 w-full justify-center bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600/30">
           <LogOut className="text-white" strokeWidth={1.75} aria-hidden />
           Keluar
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent onEscapeKeyDown={(event) => pending && event.preventDefault()}>
+      <AlertDialogContent
+        onEscapeKeyDown={(event) => pending && event.preventDefault()}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Keluar dari BINUS Sports?</AlertDialogTitle>
           <AlertDialogDescription>
-            Sesi login aktif Anda akan diakhiri. Untuk kembali, Anda perlu masuk lagi melalui Microsoft SSO.
+            Sesi login aktif Anda akan diakhiri.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
