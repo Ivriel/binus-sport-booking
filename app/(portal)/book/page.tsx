@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingWorkspace, type DateOption } from "@/components/booking/BookingWorkspace";
-import { PageFallback } from "@/components/layout/PagePlaceholder";
+import { BookPageSkeleton } from "@/components/layout/PageSkeletons";
 import { REGISTERED_USER_ROLES, ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import { getAvailableSlots } from "@/lib/services/facility.service";
 import { APP_TIME_ZONE, addDays, formatDateId, formatDateShortId, isValidDateString, jakartaDateTime, todayInJakarta } from "@/lib/time";
@@ -90,7 +90,7 @@ async function BookContent({ searchParams }: { searchParams: SearchParams }) {
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<BookPageSkeleton />}>
       <BookContent searchParams={searchParams} />
     </Suspense>
   );

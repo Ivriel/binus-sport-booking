@@ -5,7 +5,7 @@ import { KpiStrip } from "@/components/admin/KpiStrip";
 import { UtilizationBars } from "@/components/admin/ReportCharts";
 import { ReportControls } from "@/components/admin/ReportControls";
 import { BookingStatusBadge } from "@/components/booking/BookingStatusBadge";
-import { PageFallback } from "@/components/layout/PagePlaceholder";
+import { ReportsSkeleton } from "@/components/layout/PageSkeletons";
 import type { BookingStatus } from "@/db/schema";
 import { ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import { syncCompletedBookings } from "@/lib/services/booking.service";
@@ -303,7 +303,7 @@ function SavedReports({ reports }: { reports: SavedReport[] }) {
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<ReportsSkeleton />}>
       <ReportsContent searchParams={searchParams} />
     </Suspense>
   );

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { FormError } from "@/components/auth/FormError";
 import {
   AlertDialog,
@@ -16,6 +16,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/layout/PendingLabel";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 
 type ResetResponse =
   | { ok: true; summary: { today: string; schedules: number; bookings: number } }
@@ -26,11 +28,11 @@ export function ResetDemoButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, runGuarded] = useGuardedTransition();
 
   function reset() {
     setError(null);
-    startTransition(async () => {
+    runGuarded(async () => {
       try {
         const response = await fetch("/api/demo/reset", { method: "POST" });
         const body = (await response.json().catch(() => null)) as ResetResponse | null;
@@ -68,7 +70,7 @@ export function ResetDemoButton() {
           Reset Data Demo
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent className="sm:max-w-md" onEscapeKeyDown={(event) => pending && event.preventDefault()}>
         <AlertDialogHeader>
           <AlertDialogTitle>Kembalikan semua data ke kondisi demo awal?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -80,8 +82,7 @@ export function ResetDemoButton() {
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
           <Button className="bg-brand text-white hover:bg-brand-hover" onClick={reset} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-            Ya, Reset Data
+            <PendingLabel pending={pending} idle="Ya, Reset Data" busy="Mereset data…" />
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

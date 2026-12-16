@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import type { FacilityStatus } from "@/db/schema";
 import { setFacilityStatusAction } from "@/app/(portal)/admin/facilities/actions";
 import type { FacilityStatusResult } from "@/lib/services/facility.service";
@@ -17,6 +16,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/layout/PendingLabel";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 import { cn } from "@/lib/utils";
 
 const STATUS_OPTIONS: { value: FacilityStatus; description: string }[] = [
@@ -54,11 +55,11 @@ function StatusBody({
 }) {
   const [target, setTarget] = useState<FacilityStatus>(facility.status === "Active" ? "Maintenance" : "Active");
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, runGuarded] = useGuardedTransition();
 
   function confirm() {
     setError(null);
-    startTransition(async () => {
+    runGuarded(async () => {
       try {
         const result = await setFacilityStatusAction(facility.facilityId, target);
         if (!result.ok) {
@@ -76,7 +77,7 @@ function StatusBody({
   const deactivating = target !== "Active";
 
   return (
-    <AlertDialogContent className="sm:max-w-md">
+    <AlertDialogContent className="sm:max-w-md" onEscapeKeyDown={(event) => pending && event.preventDefault()}>
       <AlertDialogHeader>
         <AlertDialogTitle>Ubah status {facility.facilityName}</AlertDialogTitle>
         <AlertDialogDescription>
@@ -126,8 +127,7 @@ function StatusBody({
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
         <Button className="bg-brand text-white hover:bg-brand-hover" onClick={confirm} disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-          Ubah ke {target}
+          <PendingLabel pending={pending} idle={`Ubah ke ${target}`} busy="Mengubah status…" />
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

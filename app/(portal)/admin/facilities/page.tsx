@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { FacilityTable, type FacilityRow } from "@/components/admin/FacilityTable";
 import { KpiStrip } from "@/components/admin/KpiStrip";
 import { ResetDemoButton } from "@/components/admin/ResetDemoButton";
-import { PageFallback } from "@/components/layout/PagePlaceholder";
+import { AdminFacilitiesSkeleton } from "@/components/layout/PageSkeletons";
 import { ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import { listAdminFacilities } from "@/lib/services/facility.service";
 import { formatDateTimeId } from "@/lib/time";
@@ -71,7 +71,7 @@ async function AdminFacilitiesContent() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<AdminFacilitiesSkeleton />}>
       <AdminFacilitiesContent />
     </Suspense>
   );

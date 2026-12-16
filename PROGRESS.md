@@ -221,6 +221,28 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 
 ---
 
+### Revisi UX — Skeleton Loading & Anti-Spam Tombol (2026-12-16)
+- **Status:** Selesai & terverifikasi. Tanpa perubahan aturan bisnis, service, maupun skema database.
+- **File dibuat:** `components/ui/skeleton.tsx` (Shadcn), `components/layout/PageSkeletons.tsx` (skeleton 5 halaman + `SlotGridSkeleton`), `components/layout/PendingLabel.tsx` (spinner `Loader2` + teks proses), `lib/use-guarded-transition.ts` (`useGuardedTransition`), `components/auth/LoginBusyProvider.tsx` (kunci bersama /login), `app/(portal)/{book,history,admin/facilities,admin/bookings,reports}/loading.tsx`.
+- **File dihapus:** `components/layout/PagePlaceholder.tsx` (fallback kotak putih lama).
+- **File diubah:** 5 `page.tsx` portal (fallback `<Suspense>` → skeleton), `app/login/page.tsx`, `components/auth/{SimulatedSsoForm,CaptchaWidget,TwoFactorStep,QuickRoleButtons}.tsx`, `components/booking/{BookingWorkspace,FacilityCard,ConfirmModal,CancelBookingDialog}.tsx`, `components/admin/{FacilityFormDialog,FacilityStatusDialog,AdminBookingActionDialog,ReportControls,ResetDemoButton}.tsx`, `components/layout/LogoutDialog.tsx`.
+- **Keputusan desain:**
+  1. **Skeleton = tata letak asli:** satu komponen per halaman dipakai bersama oleh `loading.tsx` (instant loading state saat navigasi) dan fallback `<Suspense>` (static shell saat *hard refresh*), sehingga keduanya identik. Warna `bg-slate-100` di dalam kartu putih, `bg-slate-200/70` di atas kanvas; `motion-reduce:animate-none`; `role="status"` + teks `sr-only`.
+  2. **`/book` ganti lapangan/tanggal:** `Link onNavigate` + `useTransition` (`router.push`) sehingga halaman tidak diganti skeleton penuh; kartu/pill tujuan langsung terpilih (+ spinner di kartu), teks "Memuat jadwal terbaru dari server…" dan grid slot diganti `SlotGridSkeleton` sampai data Neon tiba. Ctrl/Cmd+klik tetap membuka tab baru (onNavigate hanya untuk navigasi SPA).
+  3. **Anti double-click 2 lapis:** `disabled` dari state React + kunci `useRef` sinkron (`useGuardedTransition`), karena `isPending` baru ter-render setelah event sehingga klik beruntun dalam 1 tick masih bisa lolos. Form `useActionState` di /login memakai `onSubmit` + `preventDefault()` (dikonfirmasi di source React 19: aksi form batal bila event sudah di-*prevent*).
+  4. **/login kunci bersama:** selama SSO, 2FA/Passkey, atau salah satu akun demo diproses, semua tombol aksi lain (termasuk 2 akun demo lain, tombol Masuk, "Gunakan akun lain") nonaktif. Refresh CAPTCHA dikunci sampai soal baru tiba (ikon berputar) dan bisa dicoba lagi bila gagal memuat.
+  5. **Dialog tidak bisa ditutup saat proses** (Escape / klik luar / tombol Batal-Kembali nonaktif) pada konfirmasi booking, batal booking, logout, ubah status, form fasilitas, Modify/Cancel admin, dan reset demo. Teks proses: `Memproses…`, `Memverifikasi…`, `Mengonfirmasi…`, `Membatalkan…`, `Menyimpan…`, `Menambahkan…`, `Mengubah status…`, `Menyimpan laporan…`, `Mengunduh…`, `Mereset data…`, `Keluar…`.
+  6. **Unduh CSV** kini lewat `fetch` + Blob (nama file dari `Content-Disposition`) agar ada status `Mengunduh…` dan pesan error (401 → `/login?reason=expired`, 403/400 → toast); Generate & Unduh dinonaktifkan selama periode laporan sedang berganti.
+- **Verifikasi:**
+  - [x] `npx tsc --noEmit` (0 error), `npx eslint .` (0 masalah), `npm run build` lulus.
+  - [x] E2E Edge headless vs `next start` (respons aksi server & RSC diperlambat buatan agar status pending teramati; klik sinkron 3× dalam 1 tick): **student 30/30 di 1366px dan 375px**, **admin 23/23 di 1366px dan 375px**, 0 console error. Setiap tombol yang diaudit mengirim tepat **1** permintaan untuk klik beruntun, menampilkan spinner + teks proses, dan mengunci tombol pasangannya; skeleton tampil saat navigasi ke `/history`, `/admin/facilities`, `/admin/bookings`, `/reports`; di `/book` pergantian lapangan/tanggal menampilkan skeleton grid slot tanpa mengganti halaman.
+  - [x] Cek `next dev` (server dev pemilik proyek di :3000) dalam keadaan login: log dev tanpa error. Dua hal khusus dev: skeleton navigasi tidak instan karena Next tidak melakukan *prefetch* di dev, dan badge dev-tools Next menutupi tombol `Keluar` sidebar (keduanya tidak terjadi di build produksi).
+  - [x] Data demo dikembalikan lewat `POST /api/demo/reset` (sesi aktif dipertahankan): 4 user / 4 lapangan / 520 slot / 8 booking / 1 laporan.
+- **Keterbatasan diketahui:** skeleton `loading.tsx` tampil instan hanya setelah *prefetch* rute selesai (perilaku Next.js); bila pengguna mengklik menu sangat cepat sesaat setelah halaman terbuka di jaringan lambat, halaman lama tetap tampil sejenak sebelum skeleton muncul.
+- **Catatan Eksperimen AI:** (1) kegagalan uji "skeleton tidak muncul" ternyata akibat skrip uji yang ikut memperlambat permintaan *prefetch* Next 16 (header baru `next-router-segment-prefetch`), bukan bug aplikasi — terlihat setelah merekam apa yang tampil per 100–2200 ms; (2) kegagalan Modify Booking juga kesalahan urutan skrip (memilih booking yang baru dibatalkan sebelum daftar tersinkron) — server menolak dengan benar; (3) selama sesi, `SimulatedSsoForm.tsx` diubah di luar AI (teks tombol menjadi "Masuk" + format ulang); AI mempertahankan perubahan itu dan menyesuaikan editnya alih-alih menimpa.
+
+---
+
 ## Langkah Berikutnya
 
 1. Seluruh 4 tahap selesai. Commit Tahap 4 setelah dikonfirmasi pemilik proyek.

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import {
   addFacilityAction,
   updateFacilityAction,
@@ -11,6 +10,8 @@ import type { FacilitySavedResult } from "@/lib/services/facility.service";
 import { OPERATING_HOUR_OPTIONS } from "@/lib/validators";
 import { FormError } from "@/components/auth/FormError";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/layout/PendingLabel";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 import {
   Dialog,
   DialogContent,
@@ -68,7 +69,7 @@ function FacilityFormBody({
       : DEFAULT_VALUES,
   );
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, runGuarded] = useGuardedTransition();
   const isEdit = facility !== null;
 
   const shortened =
@@ -82,7 +83,7 @@ function FacilityFormBody({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    startTransition(async () => {
+    runGuarded(async () => {
       try {
         const result = isEdit
           ? await updateFacilityAction(facility.facilityId, values)
@@ -100,7 +101,12 @@ function FacilityFormBody({
   }
 
   return (
-    <DialogContent className="sm:max-w-md" showCloseButton={!pending}>
+    <DialogContent
+      className="sm:max-w-md"
+      showCloseButton={!pending}
+      onEscapeKeyDown={(event) => pending && event.preventDefault()}
+      onInteractOutside={(event) => pending && event.preventDefault()}
+    >
       <form onSubmit={submit} className="grid gap-4">
         <DialogHeader>
           <DialogTitle>{isEdit ? `Ubah ${facility.facilityId}` : "Tambah Fasilitas"}</DialogTitle>
@@ -165,8 +171,11 @@ function FacilityFormBody({
             className="bg-brand text-white hover:bg-brand-hover"
             disabled={pending || values.facilityName.trim().length < 3 || slotCount <= 0}
           >
-            {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-            {isEdit ? "Simpan Perubahan" : "Tambah Fasilitas"}
+            <PendingLabel
+              pending={pending}
+              idle={isEdit ? "Simpan Perubahan" : "Tambah Fasilitas"}
+              busy={isEdit ? "Menyimpan…" : "Menambahkan…"}
+            />
           </Button>
         </DialogFooter>
       </form>

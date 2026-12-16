@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AdminBookingFilters } from "@/components/admin/AdminBookingFilters";
 import { AdminBookingTable, type AdminBookingRow } from "@/components/admin/AdminBookingTable";
 import { KpiStrip } from "@/components/admin/KpiStrip";
-import { PageFallback } from "@/components/layout/PagePlaceholder";
+import { AdminBookingsSkeleton } from "@/components/layout/PageSkeletons";
 import { ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import {
   ADMIN_BOOKING_LIST_LIMIT,
@@ -117,7 +117,7 @@ async function AdminBookingsContent({ searchParams }: { searchParams: SearchPara
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<AdminBookingsSkeleton />}>
       <AdminBookingsContent searchParams={searchParams} />
     </Suspense>
   );

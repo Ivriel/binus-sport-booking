@@ -1,13 +1,15 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ArrowLeft, Fingerprint, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Fingerprint, ShieldCheck } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { verifySecondFactorAction, type FormErrorState } from "@/app/login/actions";
+import { PendingLabel } from "@/components/layout/PendingLabel";
 import { FormError } from "./FormError";
+import { useLoginBusy } from "./LoginBusyProvider";
 
 type Props = {
   displayName: string;
@@ -22,12 +24,16 @@ const initialState: FormErrorState = { status: "idle" };
 function SubmitButton({
   method,
   disabled,
-  children,
+  idle,
+  busy,
+  icon,
   variant,
 }: {
   method: "otp" | "passkey";
   disabled?: boolean;
-  children: React.ReactNode;
+  idle: string;
+  busy: string;
+  icon?: React.ReactNode;
   variant?: "default" | "outline";
 }) {
   const { pending, data } = useFormStatus();
@@ -42,16 +48,16 @@ function SubmitButton({
       className={variant === "outline" ? "h-10 w-full" : "h-10 w-full bg-brand text-white hover:bg-brand-hover"}
       disabled={pending || disabled}
     >
-      {isThis ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-      {children}
+      <PendingLabel pending={isThis} idle={idle} busy={busy} icon={icon} />
     </Button>
   );
 }
 
 /** Langkah verifikasi 2FA (OTP 6 digit) atau Passkey — keduanya simulasi (UC-01). */
 export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBack }: Props) {
-  const [state, formAction] = useActionState(verifySecondFactorAction, initialState);
+  const [state, formAction, pending] = useActionState(verifySecondFactorAction, initialState);
   const [code, setCode] = useState("");
+  const { locked, onSubmit } = useLoginBusy("second-factor", pending);
 
   return (
     <div className="space-y-5">
@@ -73,7 +79,7 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
 
       {state.status === "error" ? <FormError message={state.message} /> : null}
 
-      <form action={formAction} className="space-y-4">
+      <form action={formAction} onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="code">Kode verifikasi 6 digit</Label>
           <Input
@@ -86,6 +92,7 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
             aria-invalid={state.status === "error" || undefined}
+            readOnly={locked}
             autoFocus
           />
           <p className="text-xs text-ink-muted">
@@ -93,9 +100,7 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
           </p>
         </div>
 
-        <SubmitButton method="otp">
-          Verifikasi Kode
-        </SubmitButton>
+        <SubmitButton method="otp" disabled={locked} idle="Verifikasi Kode" busy="Memverifikasi…" />
 
         <div className="flex items-center gap-3 text-xs text-ink-muted">
           <span className="h-px flex-1 bg-line" />
@@ -103,16 +108,21 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <SubmitButton method="passkey" variant="outline">
-          <Fingerprint strokeWidth={1.75} aria-hidden />
-          Verifikasi dengan Passkey (Simulasi)
-        </SubmitButton>
+        <SubmitButton
+          method="passkey"
+          variant="outline"
+          disabled={locked}
+          idle="Verifikasi dengan Passkey (Simulasi)"
+          busy="Memverifikasi Passkey…"
+          icon={<Fingerprint strokeWidth={1.75} aria-hidden />}
+        />
       </form>
 
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-sm text-brand-secondary transition-colors duration-150 hover:text-brand"
+        disabled={locked}
+        className="inline-flex items-center gap-1.5 text-sm text-brand-secondary transition-colors duration-150 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
         Gunakan akun lain

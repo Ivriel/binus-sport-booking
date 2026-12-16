@@ -1,7 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import type { BookingSummary } from "@/lib/services/booking.service";
+import { PendingLabel } from "@/components/layout/PendingLabel";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,8 +54,7 @@ export function ConfirmModal({ summary, open, pending, onOpenChange, onConfirm }
             Batal
           </Button>
           <Button className="bg-brand text-white hover:bg-brand-hover" onClick={onConfirm} disabled={pending || !summary}>
-            {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-            Konfirmasi Pemesanan
+            <PendingLabel pending={pending} idle="Konfirmasi Pemesanan" busy="Mengonfirmasi…" />
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { cancelBookingAction } from "@/app/(portal)/history/actions";
 import {
@@ -15,6 +14,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/layout/PendingLabel";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 
 type Props = {
   bookingId: string;
@@ -26,10 +27,10 @@ type Props = {
 /** Konfirmasi pembatalan mandiri (UC-06, Activity Diagram 7.3b). */
 export function CancelBookingDialog({ bookingId, facilityName, whenLabel, onError }: Props) {
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, runGuarded] = useGuardedTransition();
 
   function handleConfirm() {
-    startTransition(async () => {
+    runGuarded(async () => {
       try {
         const result = await cancelBookingAction(bookingId);
         setOpen(false);
@@ -54,7 +55,7 @@ export function CancelBookingDialog({ bookingId, facilityName, whenLabel, onErro
           Batalkan Pesanan
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent onEscapeKeyDown={(event) => pending && event.preventDefault()}>
         <AlertDialogHeader>
           <AlertDialogTitle>Batalkan pemesanan ini?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -65,8 +66,7 @@ export function CancelBookingDialog({ bookingId, facilityName, whenLabel, onErro
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Kembali</AlertDialogCancel>
           <Button className="bg-[#B91C1C] text-white hover:bg-[#991B1B]" onClick={handleConfirm} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-            Ya, Batalkan
+            <PendingLabel pending={pending} idle="Ya, Batalkan" busy="Membatalkan…" />
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

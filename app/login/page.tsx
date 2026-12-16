@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Clock3, LayoutGrid, ShieldCheck, type LucideIcon } from "lucide-react";
+import { LoginBusyProvider } from "@/components/auth/LoginBusyProvider";
 import { QuickRoleButtons } from "@/components/auth/QuickRoleButtons";
 import { SimulatedSsoForm } from "@/components/auth/SimulatedSsoForm";
 import { BinusLogo } from "@/components/layout/BrandMark";
@@ -151,16 +152,19 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
               <p className="text-sm text-ink-muted">Gunakan akun Microsoft BINUS Anda untuk melanjutkan.</p>
             </div>
 
-            <SimulatedSsoForm demoOtp={DEMO_OTP_CODE} />
+            {/* Kunci bersama: SSO/2FA dan 3 akun demo tidak bisa diproses bersamaan. */}
+            <LoginBusyProvider>
+              <SimulatedSsoForm demoOtp={DEMO_OTP_CODE} />
 
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 text-xs text-ink-muted">
-                <span className="h-px flex-1 bg-line" />
-                Akses cepat demo
-                <span className="h-px flex-1 bg-line" />
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 text-xs text-ink-muted">
+                  <span className="h-px flex-1 bg-line" />
+                  Akses cepat demo
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+                <QuickRoleButtons />
               </div>
-              <QuickRoleButtons />
-            </div>
+            </LoginBusyProvider>
           </div>
         </div>
 

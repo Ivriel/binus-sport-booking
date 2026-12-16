@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingHistoryList, type HistoryRow } from "@/components/booking/BookingHistoryList";
-import { PageFallback } from "@/components/layout/PagePlaceholder";
+import { HistoryPageSkeleton } from "@/components/layout/PageSkeletons";
 import { ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import {
   getBookingHistory,
@@ -51,7 +51,7 @@ async function HistoryContent() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<HistoryPageSkeleton />}>
       <HistoryContent />
     </Suspense>
   );

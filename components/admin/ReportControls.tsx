@@ -5,10 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { Download, Loader2, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
 import { saveReportAction } from "@/app/(portal)/reports/actions";
+import { PendingLabel } from "@/components/layout/PendingLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 
 type Props = {
   mode: "daily" | "monthly";
@@ -25,7 +27,8 @@ export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, 
   const router = useRouter();
   const pathname = usePathname();
   const [navigating, startNavigation] = useTransition();
-  const [saving, startSaving] = useTransition();
+  const [saving, runSave] = useGuardedTransition();
+  const [downloading, runDownload] = useGuardedTransition();
 
   function go(next: { mode?: Props["mode"]; date?: string; month?: string }) {
     const m = next.mode ?? mode;
@@ -36,7 +39,7 @@ export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, 
   }
 
   function save() {
-    startSaving(async () => {
+    runSave(async () => {
       try {
         const result = await saveReportAction(
           mode === "daily" ? { reportType: "DailyReservation", date } : { reportType: "MonthlyUtilization", month },
@@ -48,6 +51,37 @@ export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, 
         } else {
           toast.error(result.message);
         }
+      } catch {
+        toast.error("Koneksi terputus. Periksa jaringan lalu coba lagi.");
+      }
+    });
+  }
+
+  /** Unduh CSV via fetch agar tombol bisa menampilkan status proses & pesan error (exportSummary). */
+  function downloadCsv() {
+    runDownload(async () => {
+      try {
+        const response = await fetch(exportHref, { cache: "no-store" });
+        if (response.status === 401) {
+          router.replace("/login?reason=expired");
+          return;
+        }
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          toast.error(body?.error ?? "Gagal mengunduh CSV. Silakan coba lagi.");
+          return;
+        }
+        const blob = await response.blob();
+        const disposition = response.headers.get("Content-Disposition") ?? "";
+        const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "laporan.csv";
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch {
         toast.error("Koneksi terputus. Periksa jaringan lalu coba lagi.");
       }
@@ -111,16 +145,22 @@ export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, 
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {canSave ? (
-          <Button className="col-span-2 bg-brand text-white hover:bg-brand-hover sm:col-span-1" onClick={save} disabled={saving}>
-            {saving ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : <Save strokeWidth={1.75} aria-hidden />}
-            Generate &amp; Simpan Laporan
+          <Button className="col-span-2 bg-brand text-white hover:bg-brand-hover sm:col-span-1" onClick={save} disabled={saving || navigating}>
+            <PendingLabel
+              pending={saving}
+              idle="Generate & Simpan Laporan"
+              busy="Menyimpan laporan…"
+              icon={<Save strokeWidth={1.75} aria-hidden />}
+            />
           </Button>
         ) : null}
-        <Button variant="outline" asChild>
-          <a href={exportHref} download>
-            <Download strokeWidth={1.75} aria-hidden />
-            Unduh CSV
-          </a>
+        <Button variant="outline" onClick={downloadCsv} disabled={downloading || navigating}>
+          <PendingLabel
+            pending={downloading}
+            idle="Unduh CSV"
+            busy="Mengunduh…"
+            icon={<Download strokeWidth={1.75} aria-hidden />}
+          />
         </Button>
         <Button variant="outline" onClick={() => window.print()}>
           <Printer strokeWidth={1.75} aria-hidden />

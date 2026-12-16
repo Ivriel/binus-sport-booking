@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, Loader2 } from "lucide-react";
 import type { FacilityStatus } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { BookingStatusBadge } from "./BookingStatusBadge";
@@ -13,26 +13,42 @@ export type FacilityOption = {
   availableCount: number;
 };
 
+type Props = {
+  facility: FacilityOption;
+  href: string;
+  selected: boolean;
+  /** Kartu ini sedang dimuat (navigasi ke lapangan ini berjalan). */
+  pending?: boolean;
+  /** Navigasi SPA (Link onNavigate) — dipakai BookingWorkspace untuk useTransition. */
+  onNavigate?: (event: { preventDefault: () => void }) => void;
+};
+
 /** Kartu pilihan lapangan (Langkah 1). Pilihan disimpan di URL agar bertahan saat refresh. */
-export function FacilityCard({ facility, href, selected }: { facility: FacilityOption; href: string; selected: boolean }) {
+export function FacilityCard({ facility, href, selected, pending = false, onNavigate }: Props) {
   const active = facility.status === "Active";
   return (
     <Link
       href={href}
       scroll={false}
+      onNavigate={onNavigate}
       aria-current={selected ? "true" : undefined}
+      aria-busy={pending || undefined}
       className={cn(
         "flex min-w-0 flex-col gap-2 rounded-lg border bg-white p-3 text-left transition-colors duration-150 sm:p-4",
-        selected
+        selected || pending
           ? "border-brand ring-1 ring-brand"
           : "border-line hover:border-slate-300 hover:bg-slate-50",
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className={cn("text-sm leading-snug font-semibold", selected ? "text-brand" : "text-ink")}>
+        <span className={cn("text-sm leading-snug font-semibold", selected || pending ? "text-brand" : "text-ink")}>
           {facility.facilityName}
         </span>
-        <BookingStatusBadge status={facility.status} className="shrink-0" />
+        {pending ? (
+          <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-brand" strokeWidth={1.75} aria-label="Memuat" />
+        ) : (
+          <BookingStatusBadge status={facility.status} className="shrink-0" />
+        )}
       </div>
       <span className="flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
         <Clock className="size-3.5" strokeWidth={1.75} aria-hidden />

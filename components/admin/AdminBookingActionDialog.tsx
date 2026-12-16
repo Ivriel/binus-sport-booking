@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/app/(portal)/admin/bookings/actions";
 import { FormError } from "@/components/auth/FormError";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/layout/PendingLabel";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useGuardedTransition } from "@/lib/use-guarded-transition";
 
 export type ManagedBooking = {
   bookingId: string;
@@ -81,7 +83,7 @@ function ActionBody({
   const isModify = mode === "modify";
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, runGuarded] = useGuardedTransition();
 
   // State pilih slot pengganti (Modify).
   const initialFacility = facilities.some((f) => f.facilityId === booking.facilityId)
@@ -126,8 +128,9 @@ function ActionBody({
   }
 
   function submit() {
+    if (!canSubmit) return;
     setError(null);
-    startTransition(async () => {
+    runGuarded(async () => {
       try {
         const result = isModify
           ? await modifyBookingAction({ bookingId: booking.bookingId, newScheduleId: selected ?? "", actionReason: reason })
@@ -148,7 +151,12 @@ function ActionBody({
   }
 
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!pending}>
+    <DialogContent
+      className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+      showCloseButton={!pending}
+      onEscapeKeyDown={(event) => pending && event.preventDefault()}
+      onInteractOutside={(event) => pending && event.preventDefault()}
+    >
       <DialogHeader>
         <DialogTitle>{isModify ? "Ubah Jadwal Booking" : "Batalkan Booking"}</DialogTitle>
         <DialogDescription>
@@ -265,8 +273,11 @@ function ActionBody({
           disabled={!canSubmit}
           className={isModify ? "bg-brand text-white hover:bg-brand-hover" : "bg-[#B91C1C] text-white hover:bg-[#991B1B]"}
         >
-          {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-          {isModify ? "Simpan Perubahan" : "Batalkan Booking"}
+          <PendingLabel
+            pending={pending}
+            idle={isModify ? "Simpan Perubahan" : "Batalkan Booking"}
+            busy={isModify ? "Menyimpan…" : "Membatalkan…"}
+          />
         </Button>
       </DialogFooter>
     </DialogContent>

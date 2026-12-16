@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { newCaptchaAction } from "@/app/login/actions";
 import type { CaptchaChallenge } from "@/lib/services/auth.service";
@@ -14,7 +15,7 @@ type Props = {
   disabled?: boolean;
 };
 
-type Loaded = { refreshKey: unknown; manual: number; challenge: CaptchaChallenge };
+type Loaded = { refreshKey: unknown; manual: number; challenge: CaptchaChallenge | null };
 
 /**
  * CAPTCHA matematika sederhana. Soal & token bertanda tangan dibuat di server;
@@ -26,19 +27,37 @@ export function CaptchaWidget({ refreshKey, invalid, disabled }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Jawaban terikat ke token soal; soal baru otomatis mengosongkan jawaban.
   const [answer, setAnswer] = useState({ token: "", value: "" });
+  // Kunci sinkron anti spam klik "Ganti soal": dilepas setelah soal baru (atau error) diterima.
+  const refreshingRef = useRef(true);
 
   useEffect(() => {
     let active = true;
-    newCaptchaAction().then((challenge) => {
-      if (active) setLoaded({ refreshKey, manual, challenge });
-    });
+    refreshingRef.current = true;
+    newCaptchaAction()
+      .then((challenge) => {
+        if (active) setLoaded({ refreshKey, manual, challenge });
+      })
+      .catch(() => {
+        // challenge null = gagal memuat; tombol ganti soal kembali aktif agar bisa dicoba lagi.
+        if (active) setLoaded({ refreshKey, manual, challenge: null });
+      })
+      .finally(() => {
+        if (active) refreshingRef.current = false;
+      });
     return () => {
       active = false;
     };
   }, [refreshKey, manual]);
 
-  const challenge =
-    loaded && loaded.refreshKey === refreshKey && loaded.manual === manual ? loaded.challenge : null;
+  const current = loaded && loaded.refreshKey === refreshKey && loaded.manual === manual ? loaded : null;
+  const challenge = current?.challenge ?? null;
+  const refreshing = current === null;
+
+  function requestNewChallenge() {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setManual((n) => n + 1);
+  }
   const value = challenge && answer.token === challenge.token ? answer.value : "";
 
   return (
@@ -50,7 +69,7 @@ export function CaptchaWidget({ refreshKey, invalid, disabled }: Props) {
           aria-live="polite"
           data-ready={challenge ? "true" : "false"}
         >
-          {challenge ? `${challenge.question} = ?` : "Memuat…"}
+          {challenge ? `${challenge.question} = ?` : refreshing ? "Memuat…" : "Gagal memuat"}
         </div>
         <Input
           id="captchaAnswer"
@@ -69,12 +88,13 @@ export function CaptchaWidget({ refreshKey, invalid, disabled }: Props) {
         />
         <button
           type="button"
-          onClick={() => setManual((n) => n + 1)}
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-input bg-white text-ink-muted transition-colors duration-150 hover:bg-canvas hover:text-ink"
-          aria-label="Ganti soal CAPTCHA"
-          disabled={disabled}
+          onClick={requestNewChallenge}
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-input bg-white text-ink-muted transition-colors duration-150 hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-white"
+          aria-label={refreshing ? "Memuat soal CAPTCHA baru" : "Ganti soal CAPTCHA"}
+          aria-busy={refreshing || undefined}
+          disabled={disabled || refreshing}
         >
-          <RefreshCw className="size-4" strokeWidth={1.75} aria-hidden />
+          <RefreshCw className={cn("size-4", refreshing && "animate-spin")} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
       <input type="hidden" name="captchaToken" value={challenge?.token ?? ""} />

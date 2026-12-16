@@ -1,13 +1,18 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cancelSsoAction, startSsoAction, type IdentityState } from "@/app/login/actions";
+import {
+  cancelSsoAction,
+  startSsoAction,
+  type IdentityState,
+} from "@/app/login/actions";
+import { PendingLabel } from "@/components/layout/PendingLabel";
 import { CaptchaWidget } from "./CaptchaWidget";
 import { FormError } from "./FormError";
+import { useLoginBusy } from "./LoginBusyProvider";
 import { TwoFactorStep } from "./TwoFactorStep";
 
 const initialState: IdentityState = { status: "idle" };
@@ -17,9 +22,13 @@ const initialState: IdentityState = { status: "idle" };
  * langkah 1 = BINUS ID / email + CAPTCHA, langkah 2 = 2FA / Passkey.
  */
 export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
-  const [state, formAction, pending] = useActionState(startSsoAction, initialState);
+  const [state, formAction, pending] = useActionState(
+    startSsoAction,
+    initialState,
+  );
   const [identifier, setIdentifier] = useState("");
   const [dismissed, setDismissed] = useState<IdentityState | null>(null);
+  const { locked, onSubmit } = useLoginBusy("sso", pending);
 
   if (state.status === "challenge" && state !== dismissed) {
     return (
@@ -39,7 +48,7 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
   const error = state.status === "error" ? state : null;
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} onSubmit={onSubmit} className="space-y-4">
       {error ? <FormError message={error.message} /> : null}
 
       <div className="space-y-1.5">
@@ -53,16 +62,24 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
           value={identifier}
           onChange={(event) => setIdentifier(event.target.value)}
           aria-invalid={error?.field === "identifier" || undefined}
-          disabled={pending}
+          disabled={locked}
         />
       </div>
 
       {/* Soal baru setiap kali percobaan gagal atau pengguna kembali dari langkah 2FA. */}
-      <CaptchaWidget refreshKey={dismissed ?? state} invalid={error?.field === "captchaAnswer"} disabled={pending} />
+      <CaptchaWidget
+        refreshKey={dismissed ?? state}
+        invalid={error?.field === "captchaAnswer"}
+        disabled={locked}
+      />
 
-      <Button type="submit" size="lg" className="h-10 w-full bg-brand text-white hover:bg-brand-hover" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden /> : null}
-        Masuk dengan Akun Microsoft
+      <Button
+        type="submit"
+        size="lg"
+        className="h-10 w-full bg-brand text-white hover:bg-brand-hover"
+        disabled={locked}
+      >
+        <PendingLabel pending={pending} idle="Masuk" busy="Memproses…" />
       </Button>
     </form>
   );
