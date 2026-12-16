@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FacilityTable, type FacilityRow } from "@/components/admin/FacilityTable";
 import { KpiStrip } from "@/components/admin/KpiStrip";
+import { ResetDemoButton } from "@/components/admin/ResetDemoButton";
 import { PageFallback } from "@/components/layout/PagePlaceholder";
 import { ROUTE_ACCESS, requireSession } from "@/lib/auth";
 import { listAdminFacilities } from "@/lib/services/facility.service";
@@ -54,10 +55,16 @@ async function AdminFacilitiesContent() {
 
       <FacilityTable rows={rows} />
 
-      <p className="text-xs text-ink-muted">
-        Status Maintenance, Cleaning, dan Inactive adalah soft delete: data fasilitas dan riwayat booking tetap tersimpan.
-        Satu-satunya penghapusan permanen adalah slot Available di luar jam operasional baru saat jam diperpendek.
-      </p>
+      <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-xs text-ink-muted sm:max-w-2xl">
+          Status Maintenance, Cleaning, dan Inactive adalah soft delete: data fasilitas dan riwayat booking tetap
+          tersimpan. Satu-satunya penghapusan permanen adalah slot Available di luar jam operasional baru saat jam
+          diperpendek.
+        </p>
+        <div className="-ml-2 shrink-0 sm:ml-0">
+          <ResetDemoButton />
+        </div>
+      </div>
     </div>
   );
 }

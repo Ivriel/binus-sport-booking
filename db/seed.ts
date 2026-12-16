@@ -11,7 +11,7 @@
  *   npx tsx db/seed.ts --reset   -> resetDemoData()
  */
 import "./load-env";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { buildBookingId, buildReportId, buildScheduleId } from "../lib/ids";
 import { addDays, generateHourlySlots, jakartaDateTime, todayInJakarta } from "../lib/time";
 import { db, pool, type Database, type Transaction } from "./index";
@@ -264,19 +264,40 @@ export async function seedDemoData(database: Database = db): Promise<SeedSummary
   return countAll(database, today);
 }
 
+export type ResetOptions = {
+  /**
+   * Pertahankan `session_expiry` akun demo (USR-001, USR-002, USR-ADM01, USR-FM01) agar
+   * sesi yang sedang login (mis. Admin yang menekan tombol Reset) tetap sah setelah reset.
+   * Akun JIT (bukan akun demo) tetap dihapus beserta sesinya.
+   */
+  preserveSessions?: boolean;
+};
+
 /**
  * Reset demo eksplisit: kosongkan seluruh tabel (urutan aman FK) lalu seed ulang,
  * semuanya dalam 1 transaksi agar tidak pernah tersisa data setengah jadi.
  */
-export async function resetDemoData(database: Database = db): Promise<SeedSummary> {
+export async function resetDemoData(database: Database = db, options: ResetOptions = {}): Promise<SeedSummary> {
   const today = todayInJakarta();
+  const demoUserIds = DEMO_USERS.map((u) => u.userId!);
   await database.transaction(async (tx) => {
+    const activeSessions = options.preserveSessions
+      ? await tx
+          .select({ userId: users.userId, sessionExpiry: users.sessionExpiry })
+          .from(users)
+          .where(and(inArray(users.userId, demoUserIds), gt(users.sessionExpiry, sql`now()`)))
+      : [];
+
     await tx.delete(reports);
     await tx.delete(bookings);
     await tx.delete(schedules);
     await tx.delete(sportsFacilities);
     await tx.delete(users);
     await seedInTransaction(tx, today);
+
+    for (const { userId, sessionExpiry } of activeSessions) {
+      await tx.update(users).set({ sessionExpiry }).where(eq(users.userId, userId));
+    }
   });
   return countAll(database, today);
 }

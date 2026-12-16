@@ -11,7 +11,7 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 | **1** | Setup packages (Drizzle, pg, Shadcn UI, Zod, Lucide), konfigurasi Tailwind v4 (`STYLE.md`), schema 5 tabel + `drizzle-kit generate` & `migrate` ke Neon Postgres, `db/seed.ts`, dan Simulated Microsoft SSO + CAPTCHA + 2FA/Passkey + sesi 24 jam + Quick Demo Switcher | FR-01, NFR Security, Performance (<300) / UC-01 | **Selesai (2026-12-16)** |
 | **2** | Portal Pengguna Akhir: cek ketersediaan slot 1 jam (06:00–19:00), alur booking ≤ 5 langkah dengan DB transaction + `lockSlot()`, validasi anti-konflik (FR-03/04/05), layar konfirmasi (FR-12), auto-update slot `Booked` (FR-07), halaman Riwayat (*Upcoming* & *Past*), dan pembatalan mandiri sebelum jam mulai (FR-06) | FR-02 s.d. FR-08, FR-12, NFR Reliability & Usability / UC-02 s.d. UC-07 | **Selesai (2026-12-16)** |
 | **3** | Portal Admin & Facility Manager: panel *in-web CRUD* fasilitas & jadwal (termasuk *soft delete* `Maintenance`/`Cleaning`/`Inactive` -> blokir slot, dan *hard delete* khusus slot `Available` di luar jam operasional baru), kelola seluruh booking + modal wajib `actionReason`, serta halaman Laporan Harian & Utilisasi Bulanan + export CSV/Print | FR-09, FR-10, FR-11, NFR Maintainability / UC-08 s.d. UC-11 | **Selesai (2026-12-16)** |
-| **4** | Audit responsif *mobile browser* (375px–1440px), tombol Reset Demo Data, pengujian skenario konflik bersamaan + batas waktu + alasan kosong, cek `npx tsc --noEmit` & `npm run build`, serta kesiapan deploy Vercel + Neon Postgres | Seluruh 12 FR & 6 NFR | **Belum dimulai** |
+| **4** | Audit responsif *mobile browser* (375px–1440px), tombol Reset Demo Data, pengujian skenario konflik bersamaan + batas waktu + alasan kosong, cek `npx tsc --noEmit` & `npm run build`, serta kesiapan deploy Vercel + Neon Postgres | Seluruh 12 FR & 6 NFR | **Selesai (2026-12-16)** |
 
 ---
 
@@ -188,20 +188,41 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 ---
 
 ### Tahap 4 — Polish Mobile, Reset Demo, QA & Deploy Vercel
-- **Status:** Belum dimulai
-- **File dibuat/diubah:** *(isi saat selesai)*
+- **Status:** Selesai & terverifikasi (2026-12-16)
+- **File dibuat:** `app/api/demo/reset/route.ts` (POST, khusus Admin), `components/admin/ResetDemoButton.tsx` (Shadcn `AlertDialog`).
+- **File diubah:** `db/seed.ts` (`resetDemoData(database, { preserveSessions })` + tipe `ResetOptions`), `app/(portal)/admin/facilities/page.tsx` (footer halaman: catatan soft delete + tombol Reset Data Demo), `README.md` (ditulis ulang dari template create-next-app), `PROGRESS.md`.
+- **Keputusan desain:**
+  1. **Endpoint `POST /api/demo/reset`** memanggil `resetDemoData()` yang sama dengan `npm run db:reset` (1 transaksi: hapus berurutan aman FK → seed ulang dengan tanggal relatif hari ini WIB → Object Diagram 8.3a/8.3b). Lapisan proteksi: sesi wajib (401), peran `Admin` saja (403 untuk Student/Facility Manager), cek header `Origin` = `Host` (403 untuk permintaan lintas situs, di atas cookie `SameSite=Lax`), `Cache-Control: no-store`. Tidak ada GET agar reset tidak pernah terpicu tanpa sengaja (prefetch/link).
+  2. **Sesi tidak rusak setelah reset:** reset menghapus tabel `users`, sehingga `session_expiry` ikut hilang dan semua cookie menjadi tidak sah. Opsi `preserveSessions: true` menyimpan `session_expiry` akun demo yang masih aktif sebelum penghapusan lalu menuliskannya kembali setelah seed, di dalam transaksi yang sama. Hasil: Admin yang menekan tombol tetap login (juga Student/FM demo di tab lain); akun JIT ikut terhapus beserta sesinya. CLI `npm run db:reset` tetap tanpa opsi ini (mengakhiri semua sesi).
+  3. **Tombol** ditempatkan di footer `/admin/facilities` (ghost, `text-xs`, ikon `RotateCcw`) — tidak mencolok, hanya terlihat oleh Admin. Konfirmasi `AlertDialog` "Kembalikan semua data ke kondisi demo awal?" + penjelasan dampak; tombol `Ya, Reset Data` dengan spinner; dialog tidak bisa ditutup saat proses berjalan. Setelah sukses: toast berisi jumlah booking/slot dan tanggal WIB, lalu `router.refresh()` (tanpa reload penuh). 401 → `/login?reason=expired`.
+  4. **Audit Vercel:** tidak ada `localhost`/`127.0.0.1` di kode aplikasi; tidak ada `getHours`/`toLocaleString` tanpa zona — semua tanggal/jam lewat `lib/time.ts` (`Intl` `Asia/Jakarta`); rahasia hanya dari `process.env` (`DATABASE_URL`, `SESSION_SECRET` ≥ 32 karakter, error jelas bila kosong); `.env.local` ter-ignore, hanya `.env.example` yang terlacak; driver `pg` di runtime Node (default Vercel) dengan TLS terverifikasi.
 - **Verifikasi:**
-  - [ ] Uji tampilan mobile (`375px`) tanpa horizontal overflow pada grid slot, modal konfirmasi, dan tabel admin
-  - [ ] Tombol Reset Demo Data mengembalikan data bersih (sinkron Object Diagram 8.3a & 8.3b)
-  - [ ] Uji concurrency (2 request bersamaan ke slot sama -> tepat 1 berhasil, 1 ditolak dengan pesan jelas)
-  - [ ] `npx tsc --noEmit` (0 error) & `npm run build` (production build sukses)
-  - [ ] Siap deploy ke Vercel dengan environment variable `DATABASE_URL` & `SESSION_SECRET`
-- **Catatan Eksperimen AI (untuk refleksi GSLC):** *(ringkasan akhir kelebihan & keterbatasan AI selama 4 tahap)*
+  - [x] Uji tampilan `375px`, `1366px`, `1440px` tanpa horizontal overflow pada `/login`, `/book`, `/history`, `/admin/bookings`, `/admin/facilities`, `/reports` (harian & bulanan) untuk Student/Admin/FM; modal konfirmasi muat layar 375px; `/login` muat 1 layar di 1366×768 & 1440×900; nol emoji (regex `Extended_Pictographic` pada teks halaman).
+  - [x] Tombol Reset Data Demo mengembalikan data bersih (4 user, 4 lapangan `Active`, 520 slot, 8 booking, 1 laporan; booking hari ini `BK-<hari ini>-001/002` 16:00 & 17:00 sesuai 8.3a; `Cancelled` oleh `USR-ADM01` "Perawatan lantai lapangan mendadak" sesuai 8.3b); `Batal` pada dialog tidak mengubah data; sesi Admin tetap aktif setelah reset + *hard refresh*.
+  - [x] Uji concurrency (service `tsx`, `Promise.all`): 2 user → slot sama: tepat 1 berhasil, yang kalah mendapat pesan FR-04 jelas, 1 booking aktif di DB, slot `Booked`; 1 user → 2 lapangan jam sama: tepat 1 berhasil dengan pesan FR-05.
+  - [x] QA 12 FR (browser): FR-01 Quick Demo + cookie HTTP-only 24 jam; FR-02/03 tepat 13 slot 06:00–19:00; FR-12 modal berisi lapangan/slot/pemesan; FR-04/07 `Confirmed` + slot `Booked` di Neon; FR-05 ditolak tanpa modal; FR-06/07 batal mandiri → `Cancelled` + `Available`; FR-08 tab Akan Datang & Riwayat Lalu bertahan setelah *hard refresh*. FR-09/10/11 sudah diuji penuh di Tahap 3 (43 E2E + 44 service) dan dicek ulang di sini lewat render semua halaman admin/laporan + reset yang membatalkan perubahan status `Futsal Court → Maintenance`.
+  - [x] `GET /api/health` → `{"status":"ok","database":"connected"}`; reset tanpa sesi → 401, Student/FM → 403, Origin asing → 403.
+  - [x] 0 console error / pageerror di seluruh uji (`next start`), dan cek `next dev` dalam keadaan login Admin (semua halaman + alur reset): 0 error, log dev bersih.
+  - [x] `npx tsc --noEmit` (0 error), `npx eslint .` (0 masalah) & `npm run build` lulus (`/api/demo/reset` = dinamis).
+  - [x] Siap deploy ke Vercel dengan environment variable `DATABASE_URL` & `SESSION_SECRET` (langkah di `README.md`).
+  - Hasil: **uji service 5/5**, **smoke E2E browser 84/84** + **audit responsif ulang (menunggu `h1` konten ter-stream) 15/15**, cek `next dev` bersih. Skrip uji di scratchpad (di luar repo). Data demo di Neon dikembalikan ke kondisi bersih setelah uji (diverifikasi: 4/4/520/8/1).
+- **Keterbatasan diketahui:**
+  - Reset menghapus akun JIT dan sesinya; hanya sesi 4 akun demo yang dipertahankan.
+  - Endpoint reset tidak dibatasi laju (*rate limit*); cukup karena khusus Admin dan bersifat idempoten.
+  - Belum di-deploy sungguhan ke Vercel dari sesi ini (tidak ada akses akun Vercel pemilik proyek); kesiapan diverifikasi lewat `npm run build` + audit env/timezone. Uji `/api/health` di URL produksi perlu dilakukan setelah deploy.
+  - Booking contoh hari ini (16:00 & 17:00) akan "lewat" bila demo sore hari — tekan Reset Data Demo / `npm run db:reset` sebelum presentasi (tetap berlaku).
+- **Catatan Eksperimen AI — Ringkasan Akhir Tahap 1–4 (untuk refleksi forum GSLC):**
+  1. **Di mana AI paling efektif:** menerjemahkan artefak desain yang terstruktur menjadi kode. Class Diagram 8.2 + `DATABASE_SETUP.md` → schema Drizzle 1-ke-1 tanpa revisi; Sequence 9.1a/b/c → nama dan urutan fungsi service; State Machine 9.3a/b → matriks transisi yang langsung menjadi daftar uji; Object Diagram 8.3a/b → data seed konkret. Semakin presisi diagram UML, semakin sedikit tebakan AI.
+  2. **Di mana AI perlu dikoreksi/diarahkan:** (a) pengetahuan framework usang — Next.js 16 (`proxy.ts`, Cache Components, `refresh()`, `io()`) berbeda dari data latih AI, sehingga AI wajib membaca dokumentasi di `node_modules/next/dist/docs` sebelum menulis kode; (b) inkonsistensi antar-dokumen (format `scheduleId`, `USR-005`, modal FR-12 vs `Pending` di diagram) harus diputuskan dan dicatat, bukan diabaikan.
+  3. **Celah spesifikasi yang ditemukan AI sendiri:** `FOR UPDATE` per slot tidak cukup untuk FR-05 bersamaan (perlu advisory lock per user); hard delete slot `Available` bisa melanggar FK riwayat booking `Cancelled`; FR-05 harus mengecualikan booking itu sendiri saat Admin memindahkan lapangan; potensi *deadlock* 2 Admin (diatasi dengan urutan lock tetap); dan di Tahap 4, reset demo yang menghapus `users` diam-diam memutus sesi Admin yang menekan tombol. Semua ditemukan dengan menalar urutan transaksi lalu dibuktikan dengan uji `Promise.all`.
+  4. **Pengujian otomatis > membaca kode:** bug nyata (race CAPTCHA, 404 favicon, exception Admin di `createBooking`) hanya muncul lewat uji E2E/service. Sebaliknya, banyak "kegagalan" adalah kesalahan skrip uji (route announcer `role="alert"`, redirect di dalam Suspense, port terpakai, screenshot terambil saat fallback Suspense di Tahap 4) — selalu periksa pesan error sebelum mengubah aplikasi.
+  5. **Bug yang lolos verifikasi AI:** error `Date.now()` saat prerender hanya muncul di `next dev` dengan sesi aktif dan ditemukan pemilik proyek saat uji manual. Pelajaran: uji manusia tetap diperlukan, dan sejak itu setiap tahap menambahkan cek `next dev` dalam keadaan login.
+  6. **Disiplin proses yang membantu:** 1 tahap = 1 sesi dengan peta baca selektif menjaga konteks AI tetap kecil; `PROGRESS.md` menjadi memori lintas sesi; aturan berhenti setelah 2 kegagalan dan larangan menebak isi file mencegah perbaikan berputar-putar. Keputusan yang butuh penilaian manusia (batas jam 06–19, rumus kapasitas laporan, Admin boleh membatalkan booking yang sedang berlangsung) dicatat eksplisit agar bisa ditinjau.
 
 ---
 
 ## Langkah Berikutnya
 
-1. Mulai **Sesi 4 (Tahap 4)** di sesi baru: baca `CLAUDE.md`, `PROGRESS.md`, lalu `briefings/PRD.md` (Bagian 8–10 & Tahap 4) dan `briefings/STYLE.md`.
-2. Tahap 4: endpoint `POST /api/demo/reset` + tombol Reset Demo Data memakai `resetDemoData()` dari `db/seed.ts` (khusus Admin); audit 375px–1440px seluruh halaman (Tahap 3 sudah lulus 375px untuk `/admin/*` & `/reports`); QA 12 FR; README singkat; kesiapan Vercel.
-3. Sebelum demo/uji, jalankan `npm run db:reset` agar booking contoh "hari ini" sesuai tanggal berjalan.
+1. Seluruh 4 tahap selesai. Commit Tahap 4 setelah dikonfirmasi pemilik proyek.
+2. Deploy: push ke GitHub → import di Vercel → set `DATABASE_URL` & `SESSION_SECRET` → cek `/api/health` di URL produksi (lihat `README.md`).
+3. Sebelum presentasi (Kamis, 17 Desember 2026): masuk sebagai Admin → `Fasilitas & Jadwal` → `Reset Data Demo` (atau `npm run db:reset`) agar booking contoh sesuai tanggal hari itu.
