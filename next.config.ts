@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Browser tetap memeriksa /favicon.ico otomatis; arahkan ke logo BINUS (app/icon.png)
+  // agar tidak 404 setelah favicon bawaan Next.js dihapus.
+  rewrites() {
+    return [{ source: "/favicon.ico", destination: "/icon.png" }];
+  },
   turbopack: {
     rules: {
       "*.css": {
