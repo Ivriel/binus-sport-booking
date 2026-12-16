@@ -2,6 +2,7 @@ import { Separator } from "@/components/ui/separator";
 import { requireSession } from "@/lib/auth";
 import { formatDateId, formatDateShortId, todayInJakarta } from "@/lib/time";
 import { SidebarBrand } from "./BrandMark";
+import { FirstLoginNotice } from "./FirstLoginNotice";
 import { PortalTopBar, PortalTopBarFallback } from "./PortalTopBar";
 import { SidebarContent } from "./SidebarContent";
 
@@ -16,6 +17,7 @@ export async function PortalChrome() {
   const session = await requireSession();
   const user = {
     userId: session.user.userId,
+    binusId: session.user.binusId,
     name: session.user.name,
     email: session.user.email,
     role: session.user.role,
@@ -34,6 +36,7 @@ export async function PortalChrome() {
         todayLabel={formatDateId(today)}
         todayShort={formatDateShortId(today)}
       />
+      <FirstLoginNotice userId={user.userId} binusId={user.binusId} />
     </>
   );
 }

@@ -259,8 +259,33 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 
 ---
 
+### Revisi Final Pra-Presentasi — BINUS ID `BN` + 9 Digit, Akun Demo Fiktif, Responsive Proyektor & Mobile (2026-12-16)
+- **Status:** Selesai & terverifikasi. **Tanpa perubahan struktur tabel / migrasi baru** (`users.binus_id varchar(32) UNIQUE` tetap; hanya format nilai yang distandarkan).
+- **Konteks handoff:** sesi sebelumnya terhenti di tengah Langkah 1 dengan 11 file belum di-commit. Hasil audit: pekerjaan itu sudah benar dan lengkap (validasi, JIT `BN00` + 7 digit, toast aktivasi, BINUS ID di sidebar, daftar akun demo vertikal, label tombol) sehingga dipertahankan apa adanya; sisa pekerjaan = seed, layout, dokumentasi, verifikasi.
+- **File dibuat:** `lib/first-login.ts` (nama & TTL cookie penanda aktivasi), `components/layout/FirstLoginNotice.tsx` (toast sekali berisi BINUS ID baru).
+- **File diubah:** `lib/validators.ts`, `lib/services/auth.service.ts`, `app/login/actions.ts`, `app/login/page.tsx`, `components/auth/{SimulatedSsoForm,TwoFactorStep,QuickRoleButtons}.tsx`, `components/layout/{PortalChrome,SidebarContent,portal-user}.ts(x)`, `db/seed.ts`, `components/booking/{BookingStepBar,BookingWorkspace,FacilityCard}.tsx`, `components/admin/ReportControls.tsx`, `app/(portal)/layout.tsx`, `README.md`, `briefings/DATABASE_SETUP.md` (4.2 & 6), `briefings/STYLE.md`, `PROGRESS.md`.
+- **Keputusan desain:**
+  1. **BINUS ID resmi** = 11 karakter `BN` + 9 digit (`BINUS_ID_RE = /^BN\d{9}$/i`), dinormalisasi uppercase di Zod; dicek ulang di `authenticate()` (lapis kedua). Email tetap `^[a-z0-9._%+-]+@binus\.ac\.id$`.
+  2. **JIT provisioning (UC-01):** `generateJitBinusId()` = `BN00` + 7 digit acak (`randomInt`). Insert `ON CONFLICT DO NOTHING` (tanpa target) + maksimal 8 percobaan; bila email sudah dibuat request paralel, akun itu dipakai. `IssuedSession.isNewAccount` memicu cookie non-HttpOnly `binus_first_login` (isi hanya `userId`, 5 menit) → `FirstLoginNotice` menampilkan toast `Akun aktif. BINUS ID Anda: BN00xxxxxxx` (20 detik, bisa ditutup) **hanya bila `userId` cocok dengan sesi**; BINUS ID diambil dari sesi server, bukan dari cookie. Cookie dihapus setelah dibaca → toast hanya sekali.
+  3. **BINUS ID berformat benar tetapi belum terdaftar** → pesan baku `BINUS_ID_NOT_LINKED_MESSAGE`: "BINUS ID belum terhubung di portal ini. Untuk login pertama kali, gunakan email @binus.ac.id agar akun aktif otomatis." Placeholder `BN001234567 atau nama@binus.ac.id`; tombol utama `Masuk dengan Akun Microsoft`.
+  4. **4 akun demo fiktif** (privasi anggota tim): `USR-001` Raka Pratama `BN001234567`, `USR-002` Nadia Kusuma `BN001234568`, `USR-ADM01` Sports Facility Admin `BN009001001`, `USR-FM01` BINUS Facility Manager `BN009002001`. `QUICK_DEMO_ACCOUNTS` (3 akun) harus identik dengan `DEMO_USERS`. `npm run db:reset` dijalankan ke Neon → 4/4/520/8/1.
+  5. **/login proyektor:** panel kiri `lg:justify-center` + konten `max-w-lg` (logo atas, fakta tengah, sesi aktif bawah); panel kanan `max-w-[440px] w-full`, `space-y-5`, `py-6`. Akses cepat demo = daftar vertikal 1 kolom (peran · nama · BINUS ID mono · chevron), tanpa elipsis.
+  6. **Portal proyektor:** `<main>` `max-w-6xl` → `2xl:max-w-7xl` (1920px tidak terlalu sempit, 1366px tetap `max-w-6xl`).
+  7. **Mobile `/book`:** stepper `grid-cols-3 gap-2` (nomor di atas, label ringkas `Lapangan`/`Slot 1 Jam`/`Konfirmasi` di bawah), `sm:` horizontal lengkap + `truncate` (aman di tablet `md` dengan sidebar). Kartu lapangan: header `flex-wrap gap-1.5`, nama `min-w-0`, badge `shrink-0` (tetap 2 kolom di mobile agar halaman tidak memanjang). Baris `Tanggal lain` (+ `/reports`): `flex flex-col sm:flex-row sm:items-center gap-2 w-full`, DatePicker `w-full min-w-0 sm:w-44`. Strip 7 hari `min-w-0` + scroll internal.
+- **Verifikasi:**
+  - [x] `npx tsc --noEmit` 0 error, `npx eslint .` 0 masalah, `npm run build` lulus.
+  - [x] E2E Edge headless (CDP) vs `next start`: /login 1366×768 → `scrollHeight 768 = innerHeight` (muat 1 layar, baris demo terakhir di y=653), 1920×1080 & 375px tanpa horizontal scroll, 3 baris demo tidak terpotong; login SSO `BN001234567` → `/book`, sidebar menampilkan BINUS ID; akun baru `verifikasi.demo…@binus.ac.id` → toast `BN004051140` + sidebar; Keluar → Ya, Keluar → login ulang dengan `BN004051140` berhasil; `BN007777777` → pesan "belum terhubung" yang benar. `/book` 375/1366/1920: `scrollWidth <= innerWidth`, label stepper utuh, 0 badge keluar kartu, DatePicker di dalam layar.
+  - [x] DB Neon dikembalikan bersih lewat `npm run db:reset` (akun JIT uji ikut terhapus).
+- **Temuan di luar scope (tidak diubah):**
+  - `briefings/PRD.md` (bagian 3 & alur UC-01) masih menyebut `Jason Duncan Happy` / `3002783704` sebagai contoh; tidak ada di daftar dokumen Langkah 5, jadi dibiarkan — perbarui bila PRD ikut dilampirkan ke dosen.
+  - Port 3100 di mesin pengembang dipakai proses `next start` lama (build sebelum revisi); verifikasi dilakukan di port 3200. Matikan proses lama itu sebelum demo agar tidak tertukar.
+- **Keterbatasan diketahui:** BINUS ID JIT acak 7 digit (10 juta kombinasi) — bentrok ditangani dengan percobaan ulang, bukan urutan berurut. Toast aktivasi bergantung pada cookie penanda 5 menit; bila pengguna menutup tab sebelum portal termuat, BINUS ID tetap terlihat di sidebar.
+- **Catatan Eksperimen AI:** (1) *handoff* lintas sesi berjalan mulus karena AI membaca `git diff` dulu dan mengaudit alih-alih menulis ulang — 9 dari 11 file setengah-jadi ternyata sudah benar; (2) AI sempat menjalankan Prettier yang tidak dipakai repo sehingga memformat ulang seluruh `app/login/page.tsx` — langsung di-*revert* dan edit diterapkan ulang secara minimal; (3) uji pertama "gagal" karena port 3100 menyajikan build lama dari proses lain (placeholder masih `3002783704`) — terdeteksi dari data, bukan diasumsikan bug aplikasi; (4) metrik 375px pertama menipu karena emulasi `mobile: true` memperlebar *layout viewport*; uji ulang dengan `mobile: false` memberi angka `scrollWidth` yang jujur.
+
+---
+
 ## Langkah Berikutnya
 
-1. Seluruh 4 tahap selesai. Commit Tahap 4 setelah dikonfirmasi pemilik proyek.
+1. Seluruh 4 tahap + revisi final selesai. Commit & push setelah dikonfirmasi pemilik proyek.
 2. Deploy: push ke GitHub → import di Vercel → set `DATABASE_URL` & `SESSION_SECRET` → cek `/api/health` di URL produksi (lihat `README.md`).
 3. Sebelum presentasi (Kamis, 17 Desember 2026): masuk sebagai Admin → `Fasilitas & Jadwal` → `Reset Data Demo` (atau `npm run db:reset`) agar booking contoh sesuai tanggal hari itu.

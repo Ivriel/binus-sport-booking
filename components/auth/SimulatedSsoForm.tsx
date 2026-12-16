@@ -52,18 +52,24 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
       {error ? <FormError message={error.message} /> : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor="identifier">BINUS ID atau email Microsoft kampus</Label>
+        <Label htmlFor="identifier" className="text-sm">
+          BINUS ID atau email Microsoft kampus
+        </Label>
         <Input
           id="identifier"
           name="identifier"
           autoComplete="username"
-          placeholder="3002783704 atau nama@binus.ac.id"
-          className="h-10 bg-white"
+          placeholder="BN001234567 atau nama@binus.ac.id"
+          className="h-11 bg-white text-base md:text-base"
           value={identifier}
           onChange={(event) => setIdentifier(event.target.value)}
           aria-invalid={error?.field === "identifier" || undefined}
+          aria-describedby="identifier-hint"
           disabled={locked}
         />
+        <p id="identifier-hint" className="text-xs text-ink-muted">
+          BINUS ID 11 karakter (BN + 9 digit). Login pertama kali? Gunakan email @binus.ac.id.
+        </p>
       </div>
 
       {/* Soal baru setiap kali percobaan gagal atau pengguna kembali dari langkah 2FA. */}
@@ -76,10 +82,10 @@ export function SimulatedSsoForm({ demoOtp }: { demoOtp: string }) {
       <Button
         type="submit"
         size="lg"
-        className="h-10 w-full bg-brand text-white hover:bg-brand-hover"
+        className="h-11 w-full bg-brand text-base text-white hover:bg-brand-hover"
         disabled={locked}
       >
-        <PendingLabel pending={pending} idle="Masuk" busy="Memproses…" />
+        <PendingLabel pending={pending} idle="Masuk dengan Akun Microsoft" busy="Memproses…" />
       </Button>
     </form>
   );

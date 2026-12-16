@@ -40,8 +40,8 @@ export function FacilityCard({ facility, href, selected, pending = false, onNavi
           : "border-line hover:border-slate-300 hover:bg-slate-50",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className={cn("text-sm leading-snug font-semibold", selected || pending ? "text-brand" : "text-ink")}>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
+        <span className={cn("min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]", selected || pending ? "text-brand" : "text-ink")}>
           {facility.facilityName}
         </span>
         {pending ? (

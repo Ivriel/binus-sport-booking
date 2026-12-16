@@ -86,7 +86,7 @@ Seluruh nama tabel, kolom, enum, dan relasi diturunkan langsung dari **Section 8
 | Kolom SQL | Property TS | Tipe & Constraint | Keterangan UML |
 |---|---|---|---|
 | `user_id` | `userId` | `varchar(32)` PK | Format `USR-001`, `USR-ADM01`, `USR-FM01`, atau `USR-<shortid>` |
-| `binus_id` | `binusId` | `varchar(32)` NOT NULL UNIQUE | NIM / Kode Staf (mis. `3002783704`, `D1001`) |
+| `binus_id` | `binusId` | `varchar(32)` NOT NULL UNIQUE | BINUS ID resmi 11 karakter `BN` + 9 digit (`/^BN\d{9}$/i`, disimpan uppercase, mis. `BN001234567`); akun JIT: `BN00` + 7 digit acak unik |
 | `name` | `name` | `varchar(120)` NOT NULL | Nama lengkap civitas akademika |
 | `email` | `email` | `varchar(160)` NOT NULL UNIQUE | Email `@binus.ac.id` |
 | `role` | `role` | `userRoleEnum` NOT NULL DEFAULT `'Student'` | Menentukan RBAC |
@@ -186,10 +186,11 @@ Buat fungsi `seedDemoData()` yang dapat dipanggil baik dari CLI (`npx tsx db/see
 Data seed wajib menyertakan entitas nyata yang selaras dengan **Object Diagram 8.3a & 8.3b** serta **Survei $n=16$**:
 
 1. **4 Akun Pengguna Demo (`users`):**
-   - `USR-001` | `binusId: '3002783704'` | `Jason Duncan Happy` | `jason.happy@binus.ac.id` | `Student`
-   - `USR-002` | `binusId: '3002801026'` | `Ivriel Dei Gratia Gunawan` | `ivriel.gunawan@binus.ac.id` | `Student`
-   - `USR-ADM01` | `binusId: 'D1001'` | `Sports Facility Admin` | `admin.sport@binus.ac.id` | `Admin`
-   - `USR-FM01` | `binusId: 'M1001'` | `BINUS Facility Manager` | `manager.sport@binus.ac.id` | `Facility Manager`
+   - `USR-001` | `binusId: 'BN001234567'` | `Raka Pratama` | `raka.pratama@binus.ac.id` | `Student`
+   - `USR-002` | `binusId: 'BN001234568'` | `Nadia Kusuma` | `nadia.kusuma@binus.ac.id` | `Student`
+   - `USR-ADM01` | `binusId: 'BN009001001'` | `Sports Facility Admin` | `admin.sport@binus.ac.id` | `Admin`
+   - `USR-FM01` | `binusId: 'BN009002001'` | `BINUS Facility Manager` | `manager.sport@binus.ac.id` | `Facility Manager`
+   - Keempat akun **fiktif** (bukan nama/NIM anggota tim) dan harus identik dengan `QUICK_DEMO_ACCOUNTS` di `lib/validators.ts`. Tidak ada perubahan struktur tabel: kolom `binus_id varchar(32) UNIQUE` tetap, hanya format nilainya yang distandarkan.
 2. **4 Fasilitas Olahraga (`sports_facilities`):**
    - `FAC-01` | `Basketball Court` | `06:00`–`19:00` | `Active`
    - `FAC-02` | `Futsal Court` | `06:00`–`19:00` | `Active` *(biarkan `Active` secara default agar bisa didemokan perubahan ke `Maintenance` oleh Admin saat presentasi, sambil tetap punya contoh historis `Cancelled` akibat perawatan)*

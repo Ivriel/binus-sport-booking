@@ -71,7 +71,7 @@ Definisikan token warna di `app/globals.css` menggunakan sintaks **Tailwind CSS 
 
 > **Pola baku sejak revisi UI Tahap 1 (2026-12-16). JANGAN kembali ke Top Navbar horizontal atau Bottom Navigation Bar.**
 
-- **Struktur:** `div.min-h-dvh.bg-slate-50/80.md:pl-64` → `<Suspense><PortalChrome/></Suspense>` (sidebar + top bar, membaca sesi saat request) → `<main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-8">`. Halaman baru cukup mengisi `<main>`; jangan membuat header/nav sendiri.
+- **Struktur:** `div.min-h-dvh.bg-slate-50/80.md:pl-64` → `<Suspense><PortalChrome/></Suspense>` (sidebar + top bar, membaca sesi saat request) → `<main class="mx-auto max-w-6xl 2xl:max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-8">`. Halaman baru cukup mengisi `<main>`; jangan membuat header/nav sendiri.
 - **Left Sidebar (desktop `md:` ke atas):** `fixed inset-y-0 left-0 w-64 bg-white border-r border-slate-200`, kolom flex penuh tinggi, dipisah `Separator` tipis antar-seksi:
   1. **Header (`h-14`)**: logo BINUS `/binus-logo.png` (tinggi tetap `h-9 w-auto`, proporsi 615×369 dijaga — tidak pernah di-stretch) + garis vertikal tipis + teks `BINUS Sports` (Navy, semibold) / `@Malang` (muted).
   2. **Navigasi terkelompok per peran** dengan label grup `text-[11px] font-semibold uppercase tracking-wider text-slate-400`:
@@ -89,20 +89,24 @@ Definisikan token warna di `app/globals.css` menggunakan sintaks **Tailwind CSS 
 ### 5.2 Halaman `/login` — Split-Screen Institutional Login
 
 - **Tata letak:** `main.grid.min-h-dvh lg:grid-cols-2` (dua kolom seimbang mulai `lg`), harus **muat 1 layar** di 1366×768 dan 1440×900 tanpa scroll dan tanpa teks terpotong.
+- **Rasio split `lg:grid-cols-2` seimbang** di proyektor `1280x720`/`1366x768` maupun monitor `1440x900`/`1920x1080`: konten panel kiri terpusat `max-w-lg`, form panel kanan `max-w-[440px] w-full`; seluruh form + 3 akun demo muat 1 layar di `1366x768`.
 - **Panel kiri (desktop saja):** latar Navy solid `#0B3D6B` + pola **garis grid geometris sangat halus** (`white/6%`, ukuran 44px — bukan gradien warna/neon):
   - Kotak putih `rounded-xl px-4 py-3` berisi `/binus-logo.png` (`h-14 w-auto`).
   - Judul `BINUS Sports Facility Booking System` (`text-3xl font-semibold`), subjudul `Sports and Multipurpose Hall — BINUS @Malang` (`white/70`).
   - Garis pemisah `white/15`, lalu 3 fakta operasional dengan ikon dalam kotak `border-white/15`: 4 lapangan olahraga; `06:00–19:00 WIB` slot 1 jam; Microsoft SSO + 2FA/Passkey (sesi 24 jam).
   - Baris bawah (dipisah `border-white/15`): `Sesi aktif: X / 300` (NFR Performance) dan catatan `Prototipe: SSO, 2FA & Passkey disimulasikan`.
-- **Panel kanan (`bg-white`):** form terpusat `max-w-[400px]`, `h1` `Masuk ke portal` + deskripsi singkat, lalu:
-  - Input BINUS ID / email `@binus.ac.id` dan CAPTCHA matematika → langkah 2FA (OTP 6 digit) / Passkey (simulasi) di tempat yang sama.
+- **Panel kanan (`bg-white`):** form terpusat `max-w-[440px] w-full`, `h1` `Masuk ke portal` + deskripsi singkat, lalu:
+  - Input BINUS ID (placeholder `BN001234567 atau nama@binus.ac.id`, hint format 11 karakter) / email `@binus.ac.id`, tombol utama **`Masuk dengan Akun Microsoft`**, dan CAPTCHA matematika → langkah 2FA (OTP 6 digit) / Passkey (simulasi) di tempat yang sama.
   - Border input `#CBD5E1` (token `--input`) dengan fokus ring Navy; tombol utama Navy `#0B3D6B` solid dan **tidak dibuat disabled/pudar** saat form kosong — validasi ditangani server (Zod) dengan pesan jelas.
-  - Pemisah `Akses cepat demo` lalu **grid 3 kolom ringkas** (`Student`, `Admin`, `Facility Manager` + nama akun, truncate) agar tinggi halaman tidak melar.
+  - Pemisah `Akses cepat demo` lalu **daftar vertikal 3 baris ringkas (1 kolom)**: peran (teks Navy kecil), nama lengkap, dan BINUS ID `BN00...` (mono, rata kanan) tampil utuh **tanpa elipsis**, plus ikon chevron.
+- **Portal setelah login:** sidebar menampilkan BINUS ID (mono) di bawah nama; akun baru hasil JIT provisioning mendapat toast sekali `Akun aktif. BINUS ID Anda: BN00xxxxxxx`.
 - **Mobile (< `lg`):** 1 kolom: header ringkas (logo `h-8` + nama layanan) di atas, form di tengah, `Sesi aktif` + catatan prototipe di footer; 0 horizontal scroll di 375px.
 - Tanpa kartu mengambang tunggal di tengah layar kosong, tanpa ilustrasi hero, tanpa emoji.
 
 ### 5.3 Halaman `/book` (Alur ≤ 5 Langkah — Paling Kritis Saat Demo)
-- **Step Bar Ringkas** di bagian atas (3 fase visual jelas: `1. Pilih Lapangan & Tanggal` → `2. Pilih Slot 1 Jam` → `3. Konfirmasi`).
+- **Step Bar Ringkas** di bagian atas (3 fase visual jelas: `1. Pilih Lapangan & Tanggal` → `2. Pilih Slot 1 Jam` → `3. Konfirmasi`). Mobile (`< sm`): `grid-cols-3 gap-2`, nomor di atas + label ringkas utuh di bawah (`Lapangan`, `Slot 1 Jam`, `Konfirmasi`); `sm:` horizontal lengkap dengan garis penghubung.
+- **Kartu lapangan:** header `flex-wrap gap-1.5` + `min-w-0` pada nama sehingga badge status (`shrink-0`) turun ke baris berikutnya alih-alih keluar kartu di 375px.
+- **Baris `Tanggal lain` (juga di `/reports`):** `flex flex-col sm:flex-row sm:items-center gap-2 w-full`, tombol DatePicker `w-full min-w-0 sm:w-44`. Strip 7 hari menggulir di dalam kontainernya sendiri (`min-w-0 overflow-x-auto`) — halaman tidak boleh horizontal scroll (`scrollWidth <= innerWidth`).
 - **Selector 4 Lapangan:** Grid 2×2 di mobile, 4 kolom di desktop (`Basketball Court`, `Futsal Court`, `Volleyball Court`, `Badminton Court`), menampilkan nama, jam operasional (`06:00–19:00`), status badge (`Active` / `Maintenance` / `Cleaning`), dan jumlah slot kosong hari itu.
 - **Pemilih Tanggal:** Strip tanggal cepat (Hari Ini, Besok, +2 s.d. +6 hari) + date picker standar.
 - **Grid Slot Waktu (13 Slot: 06:00–19:00):** Grid 2 kolom (mobile), 3–4 kolom (desktop). Tiap sel slot adalah tombol bersih dengan jam (`tabular-nums`) dan badge status (`Available` / `Booked` / `Blocked`).

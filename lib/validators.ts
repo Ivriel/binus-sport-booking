@@ -6,11 +6,25 @@ import { z } from "zod";
 
 export const BINUS_EMAIL_DOMAIN = "@binus.ac.id";
 
-/** Akun Akses Cepat Demo (PRD bagian 3) — hanya 3 akun ini yang boleh lewat jalur cepat. */
+/**
+ * Format resmi BINUS ID: 11 karakter = `BN` + 9 digit angka (mis. `BN001234567`).
+ * Dinormalisasi ke huruf besar sebelum dicek. Akun JIT memakai prefiks `BN00` + 7 digit.
+ */
+export const BINUS_ID_RE = /^BN\d{9}$/i;
+export const BINUS_ID_EXAMPLE = "BN001234567";
+
+export function isBinusId(value: string): boolean {
+  return BINUS_ID_RE.test(value);
+}
+
+/**
+ * Akun Akses Cepat Demo (PRD bagian 3) — hanya 3 akun ini yang boleh lewat jalur cepat.
+ * Nama & BINUS ID fiktif (privasi demo); harus sama dengan DEMO_USERS di db/seed.ts.
+ */
 export const QUICK_DEMO_ACCOUNTS = [
-  { userId: "USR-001", role: "Student", name: "Jason Duncan Happy" },
-  { userId: "USR-ADM01", role: "Admin", name: "Sports Facility Admin" },
-  { userId: "USR-FM01", role: "Facility Manager", name: "BINUS Facility Manager" },
+  { userId: "USR-001", role: "Student", name: "Raka Pratama", binusId: "BN001234567" },
+  { userId: "USR-ADM01", role: "Admin", name: "Sports Facility Admin", binusId: "BN009001001" },
+  { userId: "USR-FM01", role: "Facility Manager", name: "BINUS Facility Manager", binusId: "BN009002001" },
 ] as const;
 
 type QuickDemoUserId = (typeof QUICK_DEMO_ACCOUNTS)[number]["userId"];
@@ -19,18 +33,24 @@ const QUICK_DEMO_USER_IDS = QUICK_DEMO_ACCOUNTS.map((a) => a.userId) as [
   ...QuickDemoUserId[],
 ];
 
-const BINUS_ID_RE = /^[A-Za-z0-9]{4,20}$/;
 const EMAIL_RE = /^[a-z0-9._%+-]+@binus\.ac\.id$/;
 
-/** BINUS ID (NIM / kode staf, mis. `3002783704`, `D1001`) atau email `@binus.ac.id`. */
+export function isBinusEmail(value: string): boolean {
+  return EMAIL_RE.test(value);
+}
+
+/** BINUS ID 11 karakter (`BN` + 9 digit, mis. `BN001234567`) atau email `@binus.ac.id`. */
 export const identifierSchema = z
   .string({ error: "BINUS ID atau email wajib diisi." })
   .trim()
   .min(1, "BINUS ID atau email wajib diisi.")
   .max(160, "Input terlalu panjang.")
   .transform((value) => (value.includes("@") ? value.toLowerCase() : value.toUpperCase()))
-  .refine((value) => (value.includes("@") ? EMAIL_RE.test(value) : BINUS_ID_RE.test(value)), {
-    error: `Gunakan BINUS ID atau email Microsoft kampus berakhiran ${BINUS_EMAIL_DOMAIN}.`,
+  .refine((value) => !value.includes("@") || EMAIL_RE.test(value), {
+    error: `Gunakan email Microsoft kampus berakhiran ${BINUS_EMAIL_DOMAIN}.`,
+  })
+  .refine((value) => value.includes("@") || BINUS_ID_RE.test(value), {
+    error: `Format BINUS ID tidak valid. Gunakan 11 karakter: BN + 9 digit angka (contoh: ${BINUS_ID_EXAMPLE}), atau email ${BINUS_EMAIL_DOMAIN}.`,
   });
 
 export const startSsoSchema = z.object({

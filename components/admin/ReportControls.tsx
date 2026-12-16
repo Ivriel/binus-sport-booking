@@ -120,7 +120,7 @@ export function ReportControls({ mode, date, month, minDate, maxDate, maxMonth, 
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="report-period">{mode === "daily" ? "Tanggal" : "Bulan"}</Label>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             {mode === "daily" ? (
               <DatePicker
                 id="report-period"
@@ -129,7 +129,7 @@ export function ReportControls({ mode, date, month, minDate, maxDate, maxMonth, 
                 max={maxDate}
                 captionLayout="dropdown"
                 onChange={(next) => next !== date && go({ date: next })}
-                className="sm:w-44"
+                className="w-full min-w-0 sm:w-44"
               />
             ) : (
               <Input
@@ -138,7 +138,7 @@ export function ReportControls({ mode, date, month, minDate, maxDate, maxMonth, 
                 value={month}
                 max={maxMonth}
                 onChange={(e) => e.target.value && go({ month: e.target.value })}
-                className="w-full sm:w-44"
+                className="w-full min-w-0 sm:w-44"
               />
             )}
             {navigating ? <Loader2 className="size-4 animate-spin text-ink-muted" strokeWidth={1.75} aria-label="Memuat" /> : null}

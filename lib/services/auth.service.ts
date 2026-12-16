@@ -4,7 +4,7 @@
  * Bukan OAuth Microsoft Entra ID asli (PRD bagian 2, Non-Tujuan).
  */
 import "server-only";
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users, type User } from "@/db/schema";
@@ -16,11 +16,17 @@ import {
   verifyToken,
   type CaptchaPayload,
 } from "@/lib/session-token";
+import { BINUS_EMAIL_DOMAIN, BINUS_ID_EXAMPLE, isBinusEmail, isBinusId } from "@/lib/validators";
 
 /** NFR Performance & Security: kapasitas maksimum sesi aktif bersamaan. */
 export const MAX_ACTIVE_SESSIONS = 300;
 /** Kode OTP simulasi (ditampilkan terbuka di UI sebagai petunjuk demo). */
 export const DEMO_OTP_CODE = "123456";
+
+/** Pesan resmi bila BINUS ID berformat benar tetapi belum ada di tabel `users`. */
+export const BINUS_ID_NOT_LINKED_MESSAGE =
+  "BINUS ID belum terhubung di portal ini. Untuk login pertama kali, gunakan email @binus.ac.id agar akun aktif otomatis.";
+const INVALID_IDENTIFIER_MESSAGE = `Format BINUS ID tidak valid. Gunakan 11 karakter: BN + 9 digit angka (contoh: ${BINUS_ID_EXAMPLE}), atau email ${BINUS_EMAIL_DOMAIN}.`;
 
 export class AuthError extends Error {
   constructor(
@@ -114,6 +120,12 @@ export async function authenticate(
     throw new AuthError("Jawaban CAPTCHA salah atau kedaluwarsa. Coba soal yang baru.", "captchaAnswer");
   }
 
+  // Lapis kedua setelah Zod: hanya BINUS ID 11 karakter (BN + 9 digit) atau email @binus.ac.id.
+  const isEmail = identifier.includes("@");
+  if (isEmail ? !isBinusEmail(identifier) : !isBinusId(identifier)) {
+    throw new AuthError(INVALID_IDENTIFIER_MESSAGE, "identifier");
+  }
+
   const user = await findUserByIdentifier(identifier);
   await checkActiveLimit(user?.userId);
 
@@ -127,11 +139,8 @@ export async function authenticate(
     };
   }
 
-  if (!identifier.includes("@")) {
-    throw new AuthError(
-      "BINUS ID belum terdaftar. Masuk dengan email @binus.ac.id untuk aktivasi akun otomatis.",
-      "identifier",
-    );
+  if (!isEmail) {
+    throw new AuthError(BINUS_ID_NOT_LINKED_MESSAGE, "identifier");
   }
 
   return {
@@ -161,7 +170,12 @@ export function verify2FAOrPasskey(
 // ---------------------------------------------------------------------------
 // Penerbitan sesi 24 jam (+ JIT provisioning)
 // ---------------------------------------------------------------------------
-export type IssuedSession = { user: User; expiresAt: Date };
+export type IssuedSession = {
+  user: User;
+  expiresAt: Date;
+  /** true bila akun baru saja dibuat lewat JIT provisioning (aktivasi pertama). */
+  isNewAccount: boolean;
+};
 
 function nameFromEmail(email: string): string {
   return email
@@ -176,9 +190,20 @@ function shortId(): string {
   return randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
 }
 
+/** Jumlah percobaan maksimum membuat BINUS ID/userId unik saat JIT provisioning. */
+const JIT_MAX_ATTEMPTS = 8;
+
 /**
- * Selesaikan login: buat User baru (role Student) bila belum ada, lalu set
- * `sessionExpiry = now + 24 jam` (CRUDE C & U pada User).
+ * BINUS ID akun JIT: `BN00` + 7 digit acak (total 11 karakter, lolos `BINUS_ID_RE`),
+ * mis. `BN004829103`. Keunikan dijamin unique index `users.binus_id` + percobaan ulang.
+ */
+export function generateJitBinusId(): string {
+  return `BN00${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
+}
+
+/**
+ * Selesaikan login: buat User baru (role Student, BINUS ID `BN00xxxxxxx`) bila belum ada,
+ * lalu set `sessionExpiry = now + 24 jam` (CRUDE C & U pada User).
  */
 export async function completeSignIn(identifier: string): Promise<IssuedSession> {
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
@@ -191,29 +216,41 @@ export async function completeSignIn(identifier: string): Promise<IssuedSession>
       .set({ sessionExpiry: expiresAt })
       .where(eq(users.userId, existing.userId))
       .returning();
-    return { user, expiresAt };
+    return { user, expiresAt, isNewAccount: false };
   }
 
-  if (!identifier.includes("@")) {
-    throw new AuthError("BINUS ID belum terdaftar.", "identifier");
+  if (!isBinusEmail(identifier)) {
+    throw new AuthError(BINUS_ID_NOT_LINKED_MESSAGE, "identifier");
   }
 
-  // BINUS ID simulasi deterministik dari email (direktori Microsoft disimulasikan).
-  const binusId = `MS${createHash("sha256").update(identifier).digest("hex").slice(0, 8).toUpperCase()}`;
-  const [created] = await db
-    .insert(users)
-    .values({
-      userId: `USR-${shortId()}`,
-      binusId,
-      name: nameFromEmail(identifier),
-      email: identifier,
-      role: "Student",
-      isTwoFactorEnabled: true,
-      sessionExpiry: expiresAt,
-    })
-    .onConflictDoUpdate({ target: users.email, set: { sessionExpiry: expiresAt } })
-    .returning();
-  return { user: created, expiresAt };
+  for (let attempt = 0; attempt < JIT_MAX_ATTEMPTS; attempt++) {
+    // ON CONFLICT DO NOTHING tanpa target: bentrok PK userId, binusId, maupun email tidak melempar error.
+    const [created] = await db
+      .insert(users)
+      .values({
+        userId: `USR-${shortId()}`,
+        binusId: generateJitBinusId(),
+        name: nameFromEmail(identifier),
+        email: identifier,
+        role: "Student",
+        isTwoFactorEnabled: true,
+        sessionExpiry: expiresAt,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return { user: created, expiresAt, isNewAccount: true };
+
+    // Email sudah dibuat oleh request paralel -> pakai akun tersebut. Selain itu (BINUS ID/userId
+    // kebetulan bentrok) -> ulangi dengan angka acak baru.
+    const [sameEmail] = await db
+      .update(users)
+      .set({ sessionExpiry: expiresAt })
+      .where(eq(users.email, identifier))
+      .returning();
+    if (sameEmail) return { user: sameEmail, expiresAt, isNewAccount: false };
+  }
+
+  throw new AuthError("Gagal menyiapkan BINUS ID baru. Silakan coba lagi.");
 }
 
 /** Jalur Akses Cepat Demo: langsung terbitkan sesi untuk akun demo yang sudah di-seed. */
@@ -228,7 +265,7 @@ export async function startDemoSession(userId: string): Promise<IssuedSession> {
   if (!user) {
     throw new AuthError("Akun demo belum tersedia. Jalankan seed database terlebih dahulu.");
   }
-  return { user, expiresAt };
+  return { user, expiresAt, isNewAccount: false };
 }
 
 /** logout(): akhiri sesi di sisi server (sessionExpiry dikosongkan). */

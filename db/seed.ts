@@ -31,26 +31,30 @@ import {
 // ---------------------------------------------------------------------------
 // Data master
 // ---------------------------------------------------------------------------
+/**
+ * 4 akun demo fiktif (bukan data anggota tim). BINUS ID resmi 11 karakter `BN` + 9 digit;
+ * harus sama dengan QUICK_DEMO_ACCOUNTS di lib/validators.ts.
+ */
 export const DEMO_USERS: NewUser[] = [
   {
     userId: "USR-001",
-    binusId: "3002783704",
-    name: "Jason Duncan Happy",
-    email: "jason.happy@binus.ac.id",
+    binusId: "BN001234567",
+    name: "Raka Pratama",
+    email: "raka.pratama@binus.ac.id",
     role: "Student",
     isTwoFactorEnabled: true,
   },
   {
     userId: "USR-002",
-    binusId: "3002801026",
-    name: "Ivriel Dei Gratia Gunawan",
-    email: "ivriel.gunawan@binus.ac.id",
+    binusId: "BN001234568",
+    name: "Nadia Kusuma",
+    email: "nadia.kusuma@binus.ac.id",
     role: "Student",
     isTwoFactorEnabled: true,
   },
   {
     userId: "USR-ADM01",
-    binusId: "D1001",
+    binusId: "BN009001001",
     name: "Sports Facility Admin",
     email: "admin.sport@binus.ac.id",
     role: "Admin",
@@ -58,7 +62,7 @@ export const DEMO_USERS: NewUser[] = [
   },
   {
     userId: "USR-FM01",
-    binusId: "M1001",
+    binusId: "BN009002001",
     name: "BINUS Facility Manager",
     email: "manager.sport@binus.ac.id",
     role: "Facility Manager",

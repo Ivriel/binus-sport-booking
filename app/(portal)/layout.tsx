@@ -13,7 +13,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       <Suspense fallback={<PortalChromeFallback />}>
         <PortalChrome />
       </Suspense>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-8 print:max-w-none print:p-0">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 2xl:max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

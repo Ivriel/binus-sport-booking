@@ -18,7 +18,11 @@ import { SidebarBrand } from "./BrandMark";
 import { LogoutDialog } from "./LogoutDialog";
 import { RoleBadge } from "./RoleBadge";
 import { SessionRemaining } from "./SessionRemaining";
-import { isNavItemActive, navGroupsForRole, type NavItemKey } from "./nav-items";
+import {
+  isNavItemActive,
+  navGroupsForRole,
+  type NavItemKey,
+} from "./nav-items";
 import type { PortalUser } from "./portal-user";
 
 const ICONS: Record<NavItemKey, LucideIcon> = {
@@ -32,7 +36,9 @@ const ICONS: Record<NavItemKey, LucideIcon> = {
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  return (
+    (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
 }
 
 type Props = {
@@ -53,7 +59,10 @@ export function SidebarContent({ user, expiresAtMs, onNavigate }: Props) {
       </div>
       <Separator />
 
-      <nav aria-label="Navigasi utama" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+      <nav
+        aria-label="Navigasi utama"
+        className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
+      >
         {navGroupsForRole(user.role).map((group) => (
           <div key={group.label} className="space-y-1">
             <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -75,7 +84,11 @@ export function SidebarContent({ user, expiresAtMs, onNavigate }: Props) {
                       : "text-ink-muted hover:bg-slate-100 hover:text-ink",
                   )}
                 >
-                  <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
+                  <Icon
+                    className="size-[18px] shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
                   {item.label}
                 </Link>
               );
@@ -94,8 +107,23 @@ export function SidebarContent({ user, expiresAtMs, onNavigate }: Props) {
             {initials(user.name)}
           </span>
           <div className="min-w-0 space-y-1">
-            <p className="truncate text-sm font-medium text-ink" title={user.name}>
+            <p
+              className="truncate text-sm font-medium text-ink"
+              title={user.name}
+            >
               {user.name}
+            </p>
+            <p
+              className="font-mono text-xs text-ink-muted tabular-nums"
+              title="BINUS ID"
+            >
+              {user.email}
+            </p>
+            <p
+              className="font-mono text-xs text-ink-muted tabular-nums"
+              title="BINUS ID"
+            >
+              {user.binusId}
             </p>
             <RoleBadge role={user.role} />
           </div>

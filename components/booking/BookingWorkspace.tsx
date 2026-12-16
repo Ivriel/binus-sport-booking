@@ -168,7 +168,7 @@ export function BookingWorkspace({
 
         <div className="border-t border-line pt-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="list" aria-label="Pilih tanggal cepat">
+            <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:flex-1" role="list" aria-label="Pilih tanggal cepat">
               {dateOptions.map((option) => {
                 const selected = option.date === target.date;
                 return (
@@ -195,13 +195,14 @@ export function BookingWorkspace({
                 );
               })}
             </div>
-            <div className="flex items-center gap-2">
+            {/* Mobile: label di atas, tombol DatePicker selebar kontainer (tidak meluber ke tepi kanan). */}
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:shrink-0">
               <Label htmlFor="book-date" className="shrink-0 text-ink-muted">
                 Tanggal lain
               </Label>
               <DatePicker
                 id="book-date"
-                className="lg:w-44"
+                className="w-full min-w-0 sm:w-44"
                 value={target.date}
                 min={minDate}
                 max={maxDate}

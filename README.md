@@ -8,17 +8,19 @@ Dibuat untuk **Final Project Program Design Methods (COMP6840004)** dan **GSLC A
 
 Buka `/login`. Ada dua cara masuk:
 
-1. **Akses Cepat Demo** — satu klik pada tombol `Student`, `Admin`, atau `Facility Manager`.
-2. **Alur lengkap Simulated Microsoft SSO (UC-01)** — isi BINUS ID atau email, jawab CAPTCHA matematika, lalu verifikasi 2FA dengan OTP simulasi **`123456`** atau tombol Passkey (simulasi).
+1. **Akses Cepat Demo** — satu klik pada salah satu dari 3 baris akun (`Student`, `Admin`, `Facility Manager`; peran, nama, dan BINUS ID tampil utuh).
+2. **Alur lengkap Simulated Microsoft SSO (UC-01)** — isi BINUS ID (11 karakter `BN` + 9 digit, mis. `BN001234567`) atau email `@binus.ac.id`, jawab CAPTCHA matematika, tekan **Masuk dengan Akun Microsoft**, lalu verifikasi 2FA dengan OTP simulasi **`123456`** atau tombol Passkey (simulasi).
 
 | Peran | Nama | BINUS ID / Email | Halaman awal |
 |---|---|---|---|
-| `Student` | Jason Duncan Happy | `3002783704` / `jason.happy@binus.ac.id` | `/book` |
-| `Student` | Ivriel Dei Gratia Gunawan | `3002801026` / `ivriel.gunawan@binus.ac.id` (hanya lewat alur SSO) | `/book` |
-| `Admin` | Sports Facility Admin | `D1001` / `admin.sport@binus.ac.id` | `/admin/bookings` |
-| `Facility Manager` | BINUS Facility Manager | `M1001` / `manager.sport@binus.ac.id` | `/reports` |
+| `Student` | Raka Pratama | `BN001234567` / `raka.pratama@binus.ac.id` | `/book` |
+| `Student` | Nadia Kusuma | `BN001234568` / `nadia.kusuma@binus.ac.id` (hanya lewat alur SSO) | `/book` |
+| `Admin` | Sports Facility Admin | `BN009001001` / `admin.sport@binus.ac.id` | `/admin/bookings` |
+| `Facility Manager` | BINUS Facility Manager | `BN009002001` / `manager.sport@binus.ac.id` | `/reports` |
 
-Email `@binus.ac.id` lain yang belum terdaftar otomatis dibuatkan akun `Student` baru (JIT provisioning) setelah 2FA. Sesi berlaku 24 jam.
+Semua akun demo bersifat fiktif (bukan data mahasiswa/staf nyata).
+
+Email `@binus.ac.id` lain yang belum terdaftar otomatis dibuatkan akun `Student` baru (JIT provisioning) setelah 2FA, lengkap dengan BINUS ID baru berformat `BN00` + 7 digit (mis. `BN004829103`). BINUS ID ini ditampilkan lewat notifikasi setelah login pertama dan di sidebar, sehingga login berikutnya bisa memakai BINUS ID tersebut. BINUS ID berformat benar yang belum terdaftar ditolak dengan pesan: *"BINUS ID belum terhubung di portal ini. Untuk login pertama kali, gunakan email @binus.ac.id agar akun aktif otomatis."* Sesi berlaku 24 jam.
 
 **Reset Data Demo:** masuk sebagai Admin → `Fasilitas & Jadwal` → tombol `Reset Data Demo` di bagian bawah halaman (dengan dialog konfirmasi). Semua data dikembalikan ke kondisi awal Object Diagram 8.3a & 8.3b, tanggal booking contoh disesuaikan dengan hari berjalan (WIB), dan sesi login yang aktif tetap dipertahankan. Dari terminal: `npm run db:reset`.
 

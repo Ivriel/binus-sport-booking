@@ -92,41 +92,44 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </Suspense>
 
       {/* Panel kiri institusional (desktop) */}
-      <aside className="relative hidden overflow-hidden bg-brand text-white lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:px-12 lg:py-10 xl:px-16">
+      <aside className="relative hidden overflow-hidden bg-brand text-white lg:flex lg:justify-center lg:px-10 lg:py-8 xl:px-16 xl:py-10">
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${GRID_PATTERN}`} />
 
-        <div className="relative">
-          <div className="inline-flex rounded-xl bg-white px-4 py-3">
-            <BinusLogo className="h-14" priority />
+        {/* Konten terpusat max-w-lg: seimbang di proyektor 1280–1366px maupun monitor 1920px. */}
+        <div className="relative flex w-full max-w-lg flex-col justify-between gap-8">
+          <div className="relative">
+            <div className="inline-flex rounded-xl bg-white px-4 py-3">
+              <BinusLogo className="h-14" priority />
+            </div>
           </div>
-        </div>
 
-        <div className="relative max-w-md space-y-7">
-          <div className="space-y-2">
-            <p className="text-3xl leading-tight font-semibold tracking-tight xl:text-[34px]">
-              BINUS Sports Facility Booking System
-            </p>
-            <p className="text-base text-white/70">Sports and Multipurpose Hall — BINUS @Malang</p>
+          <div className="relative space-y-6 xl:space-y-7">
+            <div className="space-y-2">
+              <p className="text-3xl leading-tight font-semibold tracking-tight xl:text-[34px]">
+                BINUS Sports Facility Booking System
+              </p>
+              <p className="text-base text-white/70">Sports and Multipurpose Hall — BINUS @Malang</p>
+            </div>
+            <div className="h-px bg-white/15" />
+            <ul className="space-y-5">
+              {FACTS.map(({ icon: Icon, title, detail }) => (
+                <li key={title} className="flex items-start gap-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5">
+                    <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-medium">{title}</span>
+                    <span className="block text-sm text-white/65">{detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="h-px bg-white/15" />
-          <ul className="space-y-5">
-            {FACTS.map(({ icon: Icon, title, detail }) => (
-              <li key={title} className="flex items-start gap-3.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5">
-                  <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm font-medium">{title}</span>
-                  <span className="block text-sm text-white/65">{detail}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
 
-        <div className="relative flex items-center justify-between gap-4 border-t border-white/15 pt-5 text-sm">
-          <ActiveSessionsLine tone="light" />
-          <span className="text-white/55">Prototipe: SSO, 2FA &amp; Passkey disimulasikan</span>
+          <div className="relative flex items-center justify-between gap-4 border-t border-white/15 pt-5 text-sm">
+            <ActiveSessionsLine tone="light" />
+            <span className="text-white/55">Prototipe: SSO, 2FA &amp; Passkey disimulasikan</span>
+          </div>
         </div>
       </aside>
 
@@ -141,8 +144,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8">
-          <div className="w-full max-w-[400px] space-y-6">
+        <div className="flex flex-1 items-center justify-center px-5 py-6 sm:px-8">
+          <div className="w-full max-w-[440px] space-y-5">
             <Suspense fallback={null}>
               <LoginNotice searchParams={searchParams} />
             </Suspense>

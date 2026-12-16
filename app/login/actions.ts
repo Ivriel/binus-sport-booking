@@ -7,6 +7,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { roleHomePath, setSessionCookie } from "@/lib/auth";
+import { FIRST_LOGIN_COOKIE, FIRST_LOGIN_TTL_SECONDS } from "@/lib/first-login";
 import {
   AuthError,
   authenticate,
@@ -118,6 +119,14 @@ export async function verifySecondFactorAction(_prev: FormErrorState, formData: 
 
   cookieStore.delete(SSO_PENDING_COOKIE);
   await setSessionCookie(issued.user, issued.expiresAt);
+  if (issued.isNewAccount) {
+    // Aktivasi pertama: portal menampilkan toast berisi BINUS ID baru (BN00xxxxxxx).
+    cookieStore.set(FIRST_LOGIN_COOKIE, issued.user.userId, {
+      ...sessionCookieOptions,
+      httpOnly: false,
+      maxAge: FIRST_LOGIN_TTL_SECONDS,
+    });
+  }
   redirect(roleHomePath(issued.user.role));
 }
 

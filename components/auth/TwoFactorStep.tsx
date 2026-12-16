@@ -45,7 +45,7 @@ function SubmitButton({
       value={method}
       variant={variant}
       size="lg"
-      className={variant === "outline" ? "h-10 w-full" : "h-10 w-full bg-brand text-white hover:bg-brand-hover"}
+      className={variant === "outline" ? "h-11 w-full text-base" : "h-11 w-full bg-brand text-base text-white hover:bg-brand-hover"}
       disabled={pending || disabled}
     >
       <PendingLabel pending={isThis} idle={idle} busy={busy} icon={icon} />
@@ -72,7 +72,8 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
         </p>
         {isNewAccount ? (
           <p className="text-xs text-ink-muted">
-            Akun ini belum terdaftar. Setelah verifikasi berhasil, akun dibuat otomatis dengan peran Student.
+            Akun ini belum terdaftar. Setelah verifikasi berhasil, akun dibuat otomatis dengan peran Student dan
+            BINUS ID baru (format BN00xxxxxxx) yang dapat dipakai untuk login berikutnya.
           </p>
         ) : null}
       </div>
@@ -88,7 +89,7 @@ export function TwoFactorStep({ displayName, email, isNewAccount, demoOtp, onBac
             inputMode="numeric"
             autoComplete="one-time-code"
             placeholder="••••••"
-            className="h-10 bg-white text-center font-mono text-lg tracking-[0.4em] tabular-nums"
+            className="h-11 bg-white text-center font-mono text-lg tracking-[0.4em] tabular-nums md:text-lg"
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
             aria-invalid={state.status === "error" || undefined}
