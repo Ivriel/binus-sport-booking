@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { KpiStrip } from "@/components/admin/KpiStrip";
 import { UtilizationBars } from "@/components/admin/ReportCharts";
 import { ReportControls } from "@/components/admin/ReportControls";
+import { ReportPrintHeader } from "@/components/admin/ReportPrintHeader";
 import { BookingStatusBadge } from "@/components/booking/BookingStatusBadge";
 import { ReportsSkeleton } from "@/components/layout/PageSkeletons";
 import type { BookingStatus } from "@/db/schema";
@@ -68,26 +69,23 @@ async function ReportsContent({ searchParams }: { searchParams: SearchParams }) 
   await syncCompletedBookings();
   const [report, saved] = await Promise.all([generateReport(request), listReports()]);
 
+  const reportTitle = mode === "daily" ? "Daily Reservation Report" : "Monthly Utilization Report";
+
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <p className="hidden text-xs text-ink-muted print:block">
-          BINUS Sports Facility Booking System · Sports and Multipurpose Hall BINUS @Malang
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-          <span className="print:hidden">Laporan</span>
-          <span className="hidden print:inline">
-            {mode === "daily" ? "Daily Reservation Report" : "Monthly Utilization Report"}
-          </span>
-        </h1>
+    // print-color-adjust (diwariskan): badge status & bar utilisasi tetap berwarna saat Cetak / PDF.
+    <div className="space-y-6 [-webkit-print-color-adjust:exact] [print-color-adjust:exact]">
+      <ReportPrintHeader
+        reportTitle={reportTitle}
+        periodLabel={report.periodLabel}
+        printedBy={`${session.user.name} (${session.user.role})`}
+        initialPrintedAt={formatDateTimeId(new Date())}
+      />
+
+      <div className="space-y-1 print:hidden">
+        <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Laporan</h1>
         <p className="text-sm text-ink-muted">
-          {mode === "daily" ? "Daily Reservation Report" : "Monthly Utilization Report"} · {report.periodLabel}
-          <span className="print:hidden">
-            {isAdmin ? "" : " · mode tinjau (read-only)"}
-          </span>
-        </p>
-        <p className="hidden text-xs text-ink-muted print:block">
-          Dicetak {formatDateTimeId(new Date())} oleh {session.user.name} ({session.user.role})
+          {reportTitle} · {report.periodLabel}
+          {isAdmin ? "" : " · mode tinjau (read-only)"}
         </p>
       </div>
 
@@ -95,6 +93,7 @@ async function ReportsContent({ searchParams }: { searchParams: SearchParams }) 
         mode={mode}
         date={date}
         month={month}
+        minDate={MIN_DATE}
         maxDate={maxDate}
         maxMonth={maxMonth}
         canSave={isAdmin}

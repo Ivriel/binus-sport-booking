@@ -243,6 +243,22 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 
 ---
 
+### Revisi UI/UX — Kop Cetak, Jam Live, DatePicker & Pencarian Debounce (2026-12-16)
+- **Status:** Selesai; `tsc`/`eslint`/`build` lulus. Uji browser manual belum dilakukan (lihat keterbatasan). Tanpa perubahan skema, API, service, maupun aturan 12 FR.
+- **File dibuat:** `components/ui/{calendar,popover}.tsx` (Shadcn, + dependensi `react-day-picker`, `date-fns`), `components/ui/date-picker.tsx`, `components/layout/{LiveClock.tsx,wib-format.ts}`, `components/admin/ReportPrintHeader.tsx`.
+- **File diubah:** `components/layout/{PortalTopBar,LogoutDialog}.tsx`, `components/admin/{ReportControls,AdminBookingActionDialog,AdminBookingFilters}.tsx`, `components/booking/BookingWorkspace.tsx`, `app/(portal)/reports/page.tsx`.
+- **Keputusan desain:**
+  1. **Kop cetak `/reports`:** `hidden print:flex` — logo `/binus-logo.png` (`h-14 w-auto`, eager), judul sistem, jenis laporan, periode, "Dicetak … oleh …", garis bawah `border-b-2`. Timestamp diperbarui pada event `beforeprint` (dengan `flushSync`) sehingga mencerminkan waktu cetak WIB, bukan waktu render server. `print-color-adjust: exact` dipasang di wrapper laporan (properti diwariskan) agar badge & bar utilisasi tetap berwarna.
+  2. **Top bar:** prefix grup (`Administrasi >`, dst.) dihapus; hanya judul halaman aktif.
+  3. **Jam live:** `useSyncExternalStore` dengan snapshot server `null` → render awal = tanggal dari server + `--:--:--`, jam muncul setelah hidrasi (tanpa mismatch, tanpa `Date.now()` saat prerender). Format `Rabu, 16 Desember 2026 · 15:30:45 WIB` (mobile: `16 Des · 15:30:45 WIB`), `tabular-nums`.
+  4. **Logout merah:** tombol sidebar & `Ya, Keluar` `bg-red-600 hover:bg-red-700`, ikon putih; state `Keluar…` tetap.
+  5. **DatePicker:** konversi `YYYY-MM-DD` ↔ `Date` lewat tanggal kalender lokal (tanpa `toISOString`), label `16 Des 2026` dibentuk langsung dari string → bebas geser hari UTC/WIB. Batas `min`/`max` dihormati via `disabled` + `startMonth`/`endMonth` (`/book` H s.d. H+30, Modify Booking sama, `/reports` 2020-01-01 s.d. H+30 dengan dropdown bulan/tahun). Input `type="month"` di laporan bulanan dipertahankan (bukan `type="date"`).
+  6. **Pencarian `/admin/bookings`** (satu-satunya input pencarian di aplikasi): debounce 350 ms ke URL; tombol `X` (dan Escape) mengosongkan + reset URL seketika; Enter mengirim segera; URL yang berubah dari luar (Back/Forward) menyinkronkan input tanpa menimpa ketikan yang sedang menunggu debounce. Tombol "Cari" diganti ikon di dalam input (spinner saat memuat).
+- **Keterbatasan diketahui:** belum diuji di browser pada sesi ini (tidak ada Playwright terpasang); perlu cek manual: jam berdetik tanpa console error, popover kalender di dalam dialog Modify, pratinjau cetak `/reports` (logo + warna), dan debounce pencarian.
+- **Catatan Eksperimen AI:** CLI `shadcn add` membuat file dengan `import { cn } from "cn"` — sempat dikira salah lalu dicek: seluruh komponen UI repo memang memakai paket `cn`, jadi dibiarkan konsisten.
+
+---
+
 ## Langkah Berikutnya
 
 1. Seluruh 4 tahap selesai. Commit Tahap 4 setelah dikonfirmasi pemilik proyek.

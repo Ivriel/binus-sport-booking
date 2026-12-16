@@ -3,11 +3,11 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CircleCheck, Eye, Loader2 } from "lucide-react";
+import { CircleCheck, Eye, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { confirmBookingAction, previewBookingAction } from "@/app/(portal)/book/actions";
 import { FormError } from "@/components/auth/FormError";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { SlotGridSkeleton } from "@/components/layout/PageSkeletons";
 import type { BookingSummary } from "@/lib/services/booking.service";
@@ -197,17 +197,15 @@ export function BookingWorkspace({
             </div>
             <div className="flex items-center gap-2">
               <Label htmlFor="book-date" className="shrink-0 text-ink-muted">
-                <CalendarDays className="size-4" strokeWidth={1.75} aria-hidden />
                 Tanggal lain
               </Label>
-              <Input
+              <DatePicker
                 id="book-date"
-                type="date"
-                className="h-9 w-full bg-white tabular-nums lg:w-44"
+                className="lg:w-44"
                 value={target.date}
                 min={minDate}
                 max={maxDate}
-                onChange={(event) => goToDate(event.target.value)}
+                onChange={goToDate}
               />
             </div>
           </div>

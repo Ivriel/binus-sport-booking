@@ -35,8 +35,8 @@ export function LogoutDialog() {
   return (
     <AlertDialog open={open} onOpenChange={(next) => (pending ? undefined : setOpen(next))}>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" className="h-9 w-full justify-center text-ink-muted hover:text-ink">
-          <LogOut strokeWidth={1.75} aria-hidden />
+        <Button className="h-9 w-full justify-center bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600/30">
+          <LogOut className="text-white" strokeWidth={1.75} aria-hidden />
           Keluar
         </Button>
       </AlertDialogTrigger>
@@ -49,7 +49,11 @@ export function LogoutDialog() {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
-          <Button className="bg-brand text-white hover:bg-brand-hover" onClick={confirmLogout} disabled={pending}>
+          <Button
+            className="bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600/30 disabled:opacity-70"
+            onClick={confirmLogout}
+            disabled={pending}
+          >
             <PendingLabel pending={pending} idle="Ya, Keluar" busy="Keluar…" />
           </Button>
         </AlertDialogFooter>

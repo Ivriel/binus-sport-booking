@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { saveReportAction } from "@/app/(portal)/reports/actions";
 import { PendingLabel } from "@/components/layout/PendingLabel";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ type Props = {
   mode: "daily" | "monthly";
   date: string;
   month: string;
+  minDate: string;
   maxDate: string;
   maxMonth: string;
   canSave: boolean;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 /** Kontrol UC-11: mode laporan, periode, Generate & Simpan (Admin), Unduh CSV, Cetak. Disembunyikan saat print. */
-export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, exportHref }: Props) {
+export function ReportControls({ mode, date, month, minDate, maxDate, maxMonth, canSave, exportHref }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [navigating, startNavigation] = useTransition();
@@ -120,13 +122,14 @@ export function ReportControls({ mode, date, month, maxDate, maxMonth, canSave, 
           <Label htmlFor="report-period">{mode === "daily" ? "Tanggal" : "Bulan"}</Label>
           <div className="flex items-center gap-2">
             {mode === "daily" ? (
-              <Input
+              <DatePicker
                 id="report-period"
-                type="date"
                 value={date}
+                min={minDate}
                 max={maxDate}
-                onChange={(e) => e.target.value && go({ date: e.target.value })}
-                className="w-full sm:w-44"
+                captionLayout="dropdown"
+                onChange={(next) => next !== date && go({ date: next })}
+                className="sm:w-44"
               />
             ) : (
               <Input

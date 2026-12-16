@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronRight, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { LiveClock } from "./LiveClock";
 import { findActiveNav } from "./nav-items";
 import type { PortalUser } from "./portal-user";
 import { SidebarContent } from "./SidebarContent";
 
 type Props = { user: PortalUser; expiresAtMs: number; todayLabel: string; todayShort: string };
 
-/** Top utility bar (h-14): tombol drawer (mobile), breadcrumb halaman aktif, tanggal hari ini WIB. */
+/** Top utility bar (h-14): tombol drawer (mobile), judul halaman aktif, jam live WIB. */
 export function PortalTopBar({ user, expiresAtMs, todayLabel, todayShort }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -32,30 +33,11 @@ export function PortalTopBar({ user, expiresAtMs, todayLabel, todayShort }: Prop
         </SheetContent>
       </Sheet>
 
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-          {active ? (
-            <>
-              <li className="hidden shrink-0 text-ink-muted sm:block">{active.group.label}</li>
-              <li className="hidden shrink-0 text-slate-300 sm:block" aria-hidden>
-                <ChevronRight className="size-4" strokeWidth={1.75} />
-              </li>
-              <li className="truncate font-medium text-ink" aria-current="page">
-                {active.item.label}
-              </li>
-            </>
-          ) : (
-            <li className="truncate font-medium text-ink">Portal</li>
-          )}
-        </ol>
-      </nav>
-
-      <p className="flex shrink-0 items-center gap-1.5 text-xs text-ink-muted sm:text-sm">
-        <CalendarDays className="size-4" strokeWidth={1.75} aria-hidden />
-        <span className="hidden sm:inline">{todayLabel}</span>
-        <span className="sm:hidden">{todayShort}</span>
-        <span className="text-slate-400">WIB</span>
+      <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink" aria-current={active ? "page" : undefined}>
+        {active ? active.item.label : "Portal"}
       </p>
+
+      <LiveClock todayLabel={todayLabel} todayShort={todayShort} />
     </header>
   );
 }
