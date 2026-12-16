@@ -120,3 +120,14 @@ export function formatDateTimeId(value: Date): string {
   }).format(value);
   return `${text} WIB`;
 }
+
+/**
+ * Bandingkan instant (tanggal + jam WIB) dengan waktu sekarang di WIB.
+ * Format `YYYY-MM-DD` dan `HH:MM` aman dibandingkan secara leksikografis.
+ * Dipakai untuk FR-06 (`currentTime < startTime`), slot "Waktu lewat",
+ * dan sinkronisasi `Completed` (`currentTime >= endTime`).
+ */
+export function hasReachedJakarta(date: string, time: string, now: Date = new Date()): boolean {
+  const current = nowInJakarta(now);
+  return current.date > date || (current.date === date && current.time >= time);
+}

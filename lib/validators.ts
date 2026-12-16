@@ -59,3 +59,31 @@ export const quickDemoSchema = z.object({
 
 export type StartSsoInput = z.infer<typeof startSsoSchema>;
 export type SecondFactorInput = z.infer<typeof secondFactorSchema>;
+
+// ---------------------------------------------------------------------------
+// Tahap 2 — Portal Pengguna (UC-02 s.d. UC-07)
+// ---------------------------------------------------------------------------
+/** Batas pilih tanggal ke depan pada /book (mencegah generate slot tanpa batas). */
+export const BOOKING_WINDOW_DAYS = 30;
+
+const SCHEDULE_ID_RE = /^SCH-[A-Z0-9]{1,8}-\d{8}-\d{2}$/;
+const BOOKING_ID_RE = /^BK-\d{8}-\d{3,}$/;
+
+/** UC-03: permintaan booking 1 slot (userId diambil dari sesi, bukan dari klien). */
+export const bookingRequestSchema = z.object({
+  scheduleId: z
+    .string({ error: "Slot tidak valid." })
+    .trim()
+    .regex(SCHEDULE_ID_RE, "Slot tidak valid. Muat ulang halaman lalu pilih slot kembali."),
+});
+
+/** UC-06: pembatalan mandiri oleh pemilik booking. */
+export const cancelBookingSchema = z.object({
+  bookingId: z
+    .string({ error: "Kode booking tidak valid." })
+    .trim()
+    .regex(BOOKING_ID_RE, "Kode booking tidak valid."),
+});
+
+export type BookingRequestInput = z.infer<typeof bookingRequestSchema>;
+export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;

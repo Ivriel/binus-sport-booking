@@ -12,6 +12,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User, UserRole } from "@/db/schema";
+import { REGISTERED_USER_ROLES } from "@/lib/roles";
 import { getUserById } from "@/lib/services/auth.service";
 import {
   SESSION_COOKIE,
@@ -29,7 +30,7 @@ export type Session = {
 // ---------------------------------------------------------------------------
 // RBAC (PRD bagian 3)
 // ---------------------------------------------------------------------------
-export const REGISTERED_USER_ROLES: UserRole[] = ["Student", "Lecturer", "Staff"];
+export { REGISTERED_USER_ROLES };
 
 export const ROUTE_ACCESS = {
   book: [...REGISTERED_USER_ROLES, "Admin"],

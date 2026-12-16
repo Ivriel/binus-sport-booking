@@ -9,7 +9,7 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 | Tahap | Cakupan Utama | FR / UC Tercakup | Status |
 |---|---|---|---|
 | **1** | Setup packages (Drizzle, pg, Shadcn UI, Zod, Lucide), konfigurasi Tailwind v4 (`STYLE.md`), schema 5 tabel + `drizzle-kit generate` & `migrate` ke Neon Postgres, `db/seed.ts`, dan Simulated Microsoft SSO + CAPTCHA + 2FA/Passkey + sesi 24 jam + Quick Demo Switcher | FR-01, NFR Security, Performance (<300) / UC-01 | **Selesai (2026-12-16)** |
-| **2** | Portal Pengguna Akhir: cek ketersediaan slot 1 jam (06:00–19:00), alur booking ≤ 5 langkah dengan DB transaction + `lockSlot()`, validasi anti-konflik (FR-03/04/05), layar konfirmasi (FR-12), auto-update slot `Booked` (FR-07), halaman Riwayat (*Upcoming* & *Past*), dan pembatalan mandiri sebelum jam mulai (FR-06) | FR-02 s.d. FR-08, FR-12, NFR Reliability & Usability / UC-02 s.d. UC-07 | **Belum dimulai** |
+| **2** | Portal Pengguna Akhir: cek ketersediaan slot 1 jam (06:00–19:00), alur booking ≤ 5 langkah dengan DB transaction + `lockSlot()`, validasi anti-konflik (FR-03/04/05), layar konfirmasi (FR-12), auto-update slot `Booked` (FR-07), halaman Riwayat (*Upcoming* & *Past*), dan pembatalan mandiri sebelum jam mulai (FR-06) | FR-02 s.d. FR-08, FR-12, NFR Reliability & Usability / UC-02 s.d. UC-07 | **Selesai (2026-12-16)** |
 | **3** | Portal Admin & Facility Manager: panel *in-web CRUD* fasilitas & jadwal (termasuk *soft delete* `Maintenance`/`Cleaning`/`Inactive` -> blokir slot, dan *hard delete* khusus slot `Available` di luar jam operasional baru), kelola seluruh booking + modal wajib `actionReason`, serta halaman Laporan Harian & Utilisasi Bulanan + export CSV/Print | FR-09, FR-10, FR-11, NFR Maintainability / UC-08 s.d. UC-11 | **Belum dimulai** |
 | **4** | Audit responsif *mobile browser* (375px–1440px), tombol Reset Demo Data, pengujian skenario konflik bersamaan + batas waktu + alasan kosong, cek `npx tsc --noEmit` & `npm run build`, serta kesiapan deploy Vercel + Neon Postgres | Seluruh 12 FR & 6 NFR | **Belum dimulai** |
 
@@ -94,18 +94,50 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 ---
 
 ### Tahap 2 — Portal Pengguna Akhir (UC-02 s.d. UC-07)
-- **Status:** Belum dimulai
-- **File dibuat/diubah:** *(isi saat selesai)*
-- **Keputusan desain:** *(isi saat selesai)*
+- **Status:** Selesai & terverifikasi (2026-12-16)
+- **File dibuat:**
+  - Service: `lib/services/schedule.service.ts` (`ensureSchedulesForDate`, `getSchedulesForDate`, `getScheduleById`, `checkSlotAvailability`, `lockSlot` = `SELECT … FOR UPDATE`, `updateSlotStatus`, `advisoryXactLock`), `lib/services/facility.service.ts` (`listBookingFacilities`, `getFacilityById`, `getAvailableSlots`), `lib/services/booking.service.ts` (`validateBookingRules`, `previewBooking`, `createBooking`, `confirmBooking`, `cancelByUser`, `syncCompletedBookings`, `getBookingHistory`, `BookingError`).
+  - Lib: `lib/roles.ts` (`REGISTERED_USER_ROLES`, modul murni tanpa `next/headers` agar service bisa dipakai/diuji di luar request; di-*re-export* dari `lib/auth.ts`).
+  - Server Actions: `app/(portal)/book/actions.ts` (`previewBookingAction`, `confirmBookingAction`), `app/(portal)/history/actions.ts` (`cancelBookingAction`) — masing-masing memanggil `requireSession(ROUTE_ACCESS.xxx)` + Zod.
+  - Komponen `components/booking/`: `BookingWorkspace` (alur 5 langkah), `BookingStepBar`, `FacilityCard`, `SlotGrid`, `ConfirmModal` (Shadcn `Dialog`, FR-12), `BookingStatusBadge` (warna semantik STYLE.md untuk semua status Booking/Schedule/SportsFacility), `BookingHistoryList` (Shadcn `Tabs`), `CancelBookingDialog` (Shadcn `AlertDialog`, UC-06).
+- **File diubah:** `app/(portal)/book/page.tsx`, `app/(portal)/history/page.tsx` (kerangka → fungsional), `lib/validators.ts` (`bookingRequestSchema`, `cancelBookingSchema`, `BOOKING_WINDOW_DAYS = 30`), `lib/time.ts` (`hasReachedJakarta`), `lib/auth.ts` (impor `REGISTERED_USER_ROLES` dari `lib/roles.ts`).
+- **Keputusan desain:**
+  1. **State di URL:** lapangan & tanggal di `/book?facility=FAC-0X&date=YYYY-MM-DD` → bertahan saat *hard refresh*, bisa dibagikan, dan divalidasi server (tanggal di luar `hari ini … +30 hari` / format salah → kembali ke hari ini; lapangan tidak dikenal → lapangan `Active` pertama).
+  2. **Alur ≤ 5 langkah (Activity 7.3a):** 1 klik kartu lapangan → 2 klik chip tanggal (atau *date picker*) → 3 klik slot → 4 modal Konfirmasi Pemesanan → 5 klik `Konfirmasi Pemesanan`. Step bar 3 fase (STYLE.md 5.3); fase 3 aktif saat modal terbuka.
+  3. **Pratinjau vs simpan (Sequence 9.1a 2.4 → 2.5 → 3):** klik slot memanggil `previewBooking` (validasi FR-03/04/05 + waktu, **tanpa menulis DB**) agar konflik (mis. FR-05) langsung tampil sebagai banner merah sebelum modal. Sesuai PRD 4.3 langkah 5, menutup modal tidak membuat booking `Pending` yang mengunci slot. Validasi yang sama **diulang di dalam transaksi** saat konfirmasi.
+  4. **`createBooking` (1 transaksi atomik):** `pg_advisory_xact_lock(user)` → `lockSlot` (`FOR UPDATE`) → `validateBookingRules` → insert `Pending` → `confirmBooking` (`Confirmed`) → `updateSlotStatus(Booked)`. Urutan lock tetap (user → slot → nomor urut) sehingga tidak ada siklus *deadlock*. Advisory lock per user diperlukan karena `FOR UPDATE` hanya mengunci 1 baris slot: tanpa itu, 2 request bersamaan dari user yang sama ke 2 lapangan berbeda pada jam yang sama bisa sama-sama lolos cek FR-05.
+  5. **Penolakan dicatat `Rejected`** (State Machine 9.3a: `Pending → Rejected`, tampil di tab Riwayat Lalu FR-08): bila validasi gagal di dalam transaksi konfirmasi, baris `Rejected` disimpan dengan pesan penolakan di `actionReason` (`modifiedBy = null`, ditampilkan sebagai *"Ditolak sistem: …"*); slot tidak berubah. Penolakan saat pratinjau tidak dicatat (belum ada `requestBooking`/konfirmasi).
+  6. **Kode error 23505** (partial unique index `bookings_active_schedule_uidx`): Drizzle membungkus error `pg` di `cause`; `pgErrorInfo` menelusuri rantai `cause` lalu menerjemahkannya ke `BookingError("SLOT_TAKEN", "Slot … baru saja dipesan pengguna lain (FR-04)…")`.
+  7. **`bookingId` berurutan per tanggal slot** (`BK-YYYYMMDD-XXX`, Object Diagram 8.3a): nomor berikutnya = `MAX(split_part(id,'-',3))+1` di bawah `pg_advisory_xact_lock('booking-seq:<tanggal>')` agar 2 booking bersamaan pada tanggal sama tidak bentrok PK.
+  8. **Waktu WIB:** seluruh perbandingan memakai `hasReachedJakarta(date, time)` (string `YYYY-MM-DD`/`HH:MM` dari `Intl` zona `Asia/Jakarta`, bukan jam UTC server): slot *"Waktu lewat"* (`now >= startTime`), FR-06 (`now < startTime`, dicek ulang di server), dan `syncCompletedBookings` (`UPDATE … SET Completed WHERE (date, end_time) <= now WIB`). Sinkronisasi `Completed` dijalankan setiap `/history` dimuat.
+  9. **Generate slot otomatis** (PRD 4.2): `ensureSchedulesForDate` dipanggil saat `/book` dibuka untuk tanggal yang dipilih, `INSERT … ON CONFLICT DO NOTHING` (idempotent & aman bersamaan). Lapangan `Maintenance`/`Cleaning` mendapat slot `Blocked`; `Inactive` tidak ditampilkan & tidak digenerate. Batas 30 hari ke depan mencegah pembuatan baris tanpa batas dari URL.
+  10. **Tampilan slot:** `Booked` > `Blocked` (slot `Blocked` atau lapangan non-`Active`) > `Waktu lewat` > `Available`. Hanya `Available` yang bisa diklik.
+  11. **Admin di `/book` = mode pantau** (PRD 3: "/book (pantau)", Use Case 7.1 Admin tidak memiliki UC-03): grid tampil tetapi tombol nonaktif + catatan; server juga menolak (`FORBIDDEN`).
+  12. **Pembatalan mandiri:** `SELECT … FOR UPDATE` pada baris booking milik user → `lockSlot` → cek status `Confirmed`/`Modified` & FR-06 → `Cancelled` + slot `Available` (atau `Blocked` bila lapangan sedang non-`Active`) dalam 1 transaksi. Booking milik orang lain dilaporkan "tidak ditemukan".
+  13. **Riwayat (FR-08):** `Akan Datang` = `Confirmed`/`Modified` yang belum selesai (urut terdekat); `Riwayat Lalu` = sisanya (urut terbaru). Tiap baris: `bookingId`, lapangan, tanggal, jam, badge status, waktu dibuat, dan catatan alasan (`Diubah/Dibatalkan oleh <nama admin> (<peran>): <actionReason>` untuk transparansi FR-10). Booking yang sudah mulai menampilkan tombol nonaktif + *"Tidak dapat dibatalkan setelah waktu bermain dimulai (FR-06)"*.
+  14. Setelah mutasi, Server Action memanggil `refresh()` (`next/cache`, Next 16) agar grid/riwayat langsung sinkron tanpa reload; pratinjau yang gagal memanggil `router.refresh()` sehingga slot yang baru direbut langsung tampil `Booked`.
 - **Verifikasi:**
-  - [ ] Alur booking dari halaman `/book` selesai dalam ≤ 5 langkah
-  - [ ] Uji FR-03 (di luar 06:00–19:00 tidak tersedia), FR-04 (slot `Booked` ditolak), FR-05 (1 user 2 lapangan di jam sama ditolak)
-  - [ ] Uji FR-12 (layar konfirmasi muncul sebelum simpan) & FR-07 (slot langsung `Booked` setelah konfirmasi dan kembali `Available` setelah batal)
-  - [ ] Uji FR-06 (batal sebelum `startTime` berhasil; jadwal lewat/sudah mulai ditolak)
-  - [ ] Uji FR-08 (riwayat Upcoming & Past tampil lengkap, termasuk `actionReason` bila dibatalkan Admin)
-  - [ ] `npx tsc --noEmit` (0 error) & `npm run build` lulus
-- **Keterbatasan diketahui:** *(isi bila ada)*
-- **Catatan Eksperimen AI (untuk refleksi GSLC):** *(isi saat selesai)*
+  - [x] Alur booking dari halaman `/book` selesai dalam ≤ 5 langkah (E2E: tepat 5 klik → `BK-20261218-001` `Confirmed`)
+  - [x] Uji FR-03 (lapangan `Maintenance` → semua slot nonaktif & server menolak; slot hanya 06:00–19:00, ID slot 20:00 tidak ada), FR-04 (slot `Booked` ditolak — baik saat klik dengan UI usang maupun saat slot direbut ketika modal sudah terbuka), FR-05 (1 user 2 lapangan jam sama ditolak, banner merah, modal tidak muncul)
+  - [x] Uji FR-12 (modal menampilkan Lapangan, Tanggal, Slot 1 jam, Pemesan; tutup modal → jumlah baris `bookings` tidak berubah) & FR-07 (slot langsung `Booked`, kembali `Available` setelah batal, diverifikasi langsung di Neon)
+  - [x] Uji FR-06 (batal sebelum `startTime` berhasil; booking yang sedang berlangsung → tombol nonaktif + keterangan; server menolak `cancelByUser` pada/lewat `startTime` WIB; tidak bisa batal booking orang lain / booking `Cancelled`)
+  - [x] Uji FR-08 (Upcoming & Past lengkap: `Confirmed`, `Completed`, `Cancelled`, `Rejected`; `actionReason` + nama Admin tampil; sinkronisasi `Confirmed → Completed` saat `currentTime >= endTime` WIB)
+  - [x] Concurrency (service-level, `Promise.all`): 2 user → slot sama: tepat 1 berhasil, yang kalah mendapat pesan FR-04, hanya 1 booking aktif; 1 user → 2 lapangan jam sama bersamaan: tepat 1 berhasil. Insert langsung booking aktif ganda → `23505` (dibaca via `cause`).
+  - [x] *Hard refresh* setelah booking & setelah batal → status tetap (persist Neon); 375px: `/book` & `/history` `scrollWidth = 375`, grid slot 2 kolom, modal muat layar; RBAC Admin `/history` → dialihkan; 0 console error.
+  - [x] Hasil: uji service `tsx` **30/30 lulus**, uji E2E browser (Edge headless vs `npm start` + Neon) **37/37 lulus**. Skrip uji disimpan di luar repo (scratchpad) sesuai arahan hemat; data demo dikembalikan dengan `npm run db:reset` setelah uji.
+  - [x] `npx tsc --noEmit` (0 error), `npx eslint .` bersih & `npm run build` lulus (`/book`, `/history` = Partial Prerender)
+- **Keterbatasan diketahui:**
+  - Sinkronisasi `Completed` bersifat *lazy* (saat `/history` dibuka), bukan *cron*; slot tetap `Booked` sebagai arsip. Laporan Tahap 3 sebaiknya memanggil `syncCompletedBookings()` juga sebelum menghitung.
+  - Perbandingan waktu beresolusi menit (`HH:MM`): pada `15:59:30` WIB slot `16:00` masih dianggap belum mulai.
+  - Baris `Rejected` hanya tercipta bila penolakan terjadi saat konfirmasi (mis. kalah *race*); penolakan pada pratinjau hanya ditampilkan sebagai banner.
+  - `actionReason` dipakai juga untuk alasan penolakan sistem pada booking `Rejected` (kolom alasan tunggal di Class Diagram 8.2); dibedakan di UI lewat `modifiedBy = null`.
+  - Label tombol tutup bawaan Shadcn Dialog (`sr-only "Close"`) masih Bahasa Inggris (hanya untuk pembaca layar).
+- **Catatan Eksperimen AI (untuk refleksi GSLC):**
+  - *Mudah dipahami AI:* Sequence 9.1a dan State Machine 9.3a memberi urutan pemanggilan (`createBooking → lockSlot → validateBookingRules → confirmBooking → updateSlotStatus`) yang langsung menjadi kerangka fungsi service; PRD 5.1 (matriks transisi) menjadi daftar uji.
+  - *Perlu keputusan manusia/penafsiran:* diagram 9.1a menempatkan pembuatan `Pending` sebelum modal (FR-12), sedangkan PRD 4.3 meminta modal yang ditutup tidak mengunci slot. AI memilih pratinjau tanpa tulis + validasi ulang dalam transaksi, dan mencatat keputusan ini agar bisa ditinjau.
+  - *Celah yang ditemukan AI sendiri:* `SELECT … FOR UPDATE` pada slot **tidak cukup** untuk FR-05 bersamaan (2 slot berbeda = 2 lock berbeda) — ditambah advisory lock per user, lalu dibuktikan dengan uji `Promise.all`. Begitu juga nomor urut `bookingId` per tanggal yang bisa bentrok saat bersamaan.
+  - *Bug yang tertangkap uji, bukan pembacaan kode:* `createBooking` melempar exception untuk peran Admin padahal tipe kembaliannya `{ ok: false }` (ditemukan uji service); uji E2E awal gagal karena Next.js punya elemen `role="alert"` sendiri (route announcer) dan konten Suspense belum selesai di-stream — keduanya masalah skrip uji, bukan aplikasi, dan dibedakan dengan memeriksa pesan error sebelum memperbaiki.
+  - *Pelajaran Next.js 16:* `refresh()` dari `next/cache` (khusus Server Action) menggantikan pola `revalidatePath` untuk menyegarkan halaman saat ini; `searchParams` harus dibaca di dalam `<Suspense>` karena Cache Components.
 
 ---
 
@@ -139,5 +171,6 @@ Memori lintas sesi untuk Claude Code. **Baca file ini segera setelah `CLAUDE.md`
 
 ## Langkah Berikutnya
 
-1. Mulai **Sesi 2 (Tahap 2)** di sesi baru: baca `CLAUDE.md`, `PROGRESS.md`, lalu `briefings/PRD.md` (Bagian 4–7 & Tahap 2), `briefings/STYLE.md`, dan diagram Tahap 2 (`7.3a`, `7.3b`, `9_1a`, `9_3a`).
-2. Sebelum demo/uji Tahap 2, jalankan `npm run db:reset` agar booking contoh "hari ini" sesuai tanggal berjalan.
+1. Mulai **Sesi 3 (Tahap 3)** di sesi baru: baca `CLAUDE.md`, `PROGRESS.md`, lalu `briefings/PRD.md` (Bagian 4–7 & Tahap 3), `briefings/STYLE.md`, dan diagram Tahap 3 (`7.3c`, `9_1b`, `9_1c`, `9_3b`).
+2. Untuk Tahap 3, gunakan ulang `lockSlot`, `updateSlotStatus`, `advisoryXactLock`, `validateBookingRules` (FR-05 untuk pemesan saat `modifyByAdmin`), `BookingStatusBadge`, dan `syncCompletedBookings` (panggil sebelum menghitung laporan).
+3. Sebelum demo/uji, jalankan `npm run db:reset` agar booking contoh "hari ini" sesuai tanggal berjalan.
