@@ -9,11 +9,11 @@ import { PortalChrome, PortalChromeFallback } from "@/components/layout/PortalCh
  */
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-slate-50/80 md:pl-64">
+    <div className="flex min-h-dvh flex-1 flex-col bg-slate-50/80 md:pl-64 print:bg-white print:pl-0">
       <Suspense fallback={<PortalChromeFallback />}>
         <PortalChrome />
       </Suspense>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

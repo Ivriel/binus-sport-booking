@@ -10,10 +10,10 @@
  *    pada jam yang sama tidak bisa lolos cek FR-05 berbarengan.
  *  - Partial unique index `bookings_active_schedule_uidx` sebagai pengaman terakhir (kode 23505).
  *
- * modifyByAdmin / cancelByAdmin (UC-09, UC-10) dibangun di Tahap 3.
+ * Tahap 3: modifyByAdmin / cancelByAdmin (UC-09, UC-10 / FR-10, Sequence 9.1b) + listAdminBookings.
  */
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Transaction } from "@/db";
 import {
@@ -44,7 +44,10 @@ export type BookingRuleCode =
   | "USER_CONFLICT"
   | "TIME_PASSED"
   | "NOT_CANCELLABLE"
-  | "CANCEL_TOO_LATE";
+  | "CANCEL_TOO_LATE"
+  | "REASON_REQUIRED"
+  | "SAME_SLOT"
+  | "BOOKING_ENDED";
 
 /** Penolakan aturan bisnis dengan pesan Bahasa Indonesia yang aman ditampilkan ke pengguna. */
 export class BookingError extends Error {
@@ -162,6 +165,7 @@ export async function validateBookingRules(
   schedule: Schedule,
   facility: SportsFacility,
   now: Date = new Date(),
+  options: { excludeBookingId?: string } = {},
 ): Promise<void> {
   // FR-03: fasilitas harus Active dan slot di dalam jam operasional.
   if (facility.status !== "Active") {
@@ -216,13 +220,17 @@ export async function validateBookingRules(
         inArray(bookings.bookingStatus, ACTIVE_BOOKING_STATUSES),
         eq(schedules.date, schedule.date),
         eq(schedules.startTime, schedule.startTime),
+        // modifyByAdmin: booking yang sedang dipindahkan tidak dihitung sebagai konflik dirinya sendiri.
+        options.excludeBookingId ? ne(bookings.bookingId, options.excludeBookingId) : undefined,
       ),
     )
     .limit(1);
   if (conflict) {
     throw new BookingError(
       "USER_CONFLICT",
-      `Anda sudah memiliki pemesanan aktif pada jam ${slotLabel(schedule)} di ${conflict.facilityName} (FR-05). Satu pengguna hanya dapat memesan 1 lapangan pada jam yang sama.`,
+      options.excludeBookingId
+        ? `Pemesan sudah memiliki pemesanan aktif lain pada jam ${slotLabel(schedule)} di ${conflict.facilityName} (FR-05). Pilih jam lain.`
+        : `Anda sudah memiliki pemesanan aktif pada jam ${slotLabel(schedule)} di ${conflict.facilityName} (FR-05). Satu pengguna hanya dapat memesan 1 lapangan pada jam yang sama.`,
     );
   }
 }
@@ -469,5 +477,255 @@ export async function getBookingHistory(
     // Akan Datang: paling dekat lebih dulu.
     upcoming: items.filter((item) => item.isUpcoming).reverse(),
     past: items.filter((item) => !item.isUpcoming),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// UC-09 & UC-10 — Manage Booking Records (FR-10, Sequence 9.1b langkah 2.x)
+// ---------------------------------------------------------------------------
+export type AdminActor = Pick<BookingActor, "userId" | "role">;
+
+function assertAdmin(actor: AdminActor): void {
+  if (actor.role !== "Admin") {
+    throw new BookingError("FORBIDDEN", "Hanya Sports Facility Administrator yang dapat mengelola booking.");
+  }
+}
+
+/** FR-10 / Sequence 9.1b 2.10: `validationError("Reason is required")` bila alasan kosong. */
+function requireReason(reason: string): string {
+  const trimmed = reason.trim();
+  if (trimmed.length === 0) {
+    throw new BookingError("REASON_REQUIRED", "Reason is required — alasan wajib diisi (FR-10).");
+  }
+  return trimmed;
+}
+
+/** Ambil booking (tanpa lock) untuk mengetahui pemiliknya sebelum urutan lock ditegakkan. */
+async function getBookingOwner(bookingId: string): Promise<string | null> {
+  const [row] = await db.select({ userId: bookings.userId }).from(bookings).where(eq(bookings.bookingId, bookingId)).limit(1);
+  return row?.userId ?? null;
+}
+
+export type AdminActionResult = { bookingId: string; summary: string };
+
+/**
+ * modifyByAdmin(newScheduleId, reason, adminId) — Sequence 9.1b 2.1 → 2.2 → 2.3, State Machine 9.3a
+ * (Confirmed/Modified → Modified). 1 transaksi atomik dengan urutan lock tetap:
+ * advisory lock pemesan → baris booking `FOR UPDATE` → slot lama & baru `FOR UPDATE` (urut ID, bebas deadlock)
+ * → validateBookingRules (FR-03/04/05, pemesan) → slot lama Available/Blocked → slot baru Booked
+ * → booking Modified + actionReason + modifiedBy.
+ */
+export async function modifyByAdmin(
+  admin: AdminActor,
+  bookingId: string,
+  newScheduleId: string,
+  reason: string,
+  now: Date = new Date(),
+): Promise<AdminActionResult> {
+  assertAdmin(admin);
+  const actionReason = requireReason(reason);
+  const ownerId = await getBookingOwner(bookingId);
+  if (!ownerId) throw new BookingError("NOT_FOUND", "Booking tidak ditemukan.");
+  const locked: { slot?: Schedule } = {};
+
+  try {
+    return await db.transaction(async (tx) => {
+      await advisoryXactLock(tx, `booking-user:${ownerId}`);
+      const [booking] = await tx.select().from(bookings).where(eq(bookings.bookingId, bookingId)).for("update");
+      if (!booking) throw new BookingError("NOT_FOUND", "Booking tidak ditemukan.");
+      if (!CANCELLABLE_STATUSES.includes(booking.bookingStatus)) {
+        throw new BookingError(
+          "NOT_CANCELLABLE",
+          `Booking ${booking.bookingId} berstatus ${booking.bookingStatus} sehingga tidak dapat diubah.`,
+        );
+      }
+      if (booking.scheduleId === newScheduleId) {
+        throw new BookingError("SAME_SLOT", "Slot pengganti sama dengan slot saat ini. Pilih slot lain.");
+      }
+
+      // Kunci kedua slot dengan urutan deterministik.
+      const [firstId, secondId] = [booking.scheduleId, newScheduleId].sort();
+      const first = await lockSlot(tx, firstId);
+      const second = await lockSlot(tx, secondId);
+      const oldSlot = firstId === booking.scheduleId ? first : second;
+      const newSlot = firstId === newScheduleId ? first : second;
+      if (!oldSlot) throw new BookingError("NOT_FOUND", "Slot lama booking tidak ditemukan.");
+      if (!newSlot) throw new BookingError("NOT_FOUND", "Slot pengganti tidak ditemukan. Muat ulang lalu pilih kembali.");
+      locked.slot = newSlot;
+
+      if (hasReachedJakarta(oldSlot.date, oldSlot.endTime, now)) {
+        throw new BookingError("BOOKING_ENDED", `Booking ${booking.bookingId} sudah selesai sehingga tidak dapat diubah.`);
+      }
+
+      const oldFacility = await getFacility(tx, oldSlot.facilityId);
+      const newFacility = await getFacility(tx, newSlot.facilityId);
+      if (!oldFacility || !newFacility) throw new BookingError("NOT_FOUND", "Data fasilitas tidak ditemukan.");
+
+      // FR-03/04/05 untuk pemesan pada slot baru (booking ini sendiri dikecualikan dari cek FR-05).
+      await validateBookingRules(tx, booking.userId, newSlot, newFacility, now, { excludeBookingId: booking.bookingId });
+
+      // 2.2 release old slot, 2.3 lockSlot/updateSlotStatus(Booked) new slot — atomik dengan booking.
+      await tx
+        .update(bookings)
+        .set({
+          facilityId: newFacility.facilityId,
+          scheduleId: newSlot.scheduleId,
+          bookingStatus: "Modified",
+          actionReason,
+          modifiedBy: admin.userId,
+        })
+        .where(eq(bookings.bookingId, booking.bookingId));
+      await updateSlotStatus(tx, oldSlot.scheduleId, oldFacility.status === "Active" ? "Available" : "Blocked");
+      await updateSlotStatus(tx, newSlot.scheduleId, "Booked");
+
+      return {
+        bookingId: booking.bookingId,
+        summary: `${oldFacility.facilityName} ${slotLabel(oldSlot)} (${formatDateId(oldSlot.date)}) → ${newFacility.facilityName} ${slotLabel(newSlot)} (${formatDateId(newSlot.date)})`,
+      };
+    });
+  } catch (error) {
+    const translated = translateDbError(error, locked.slot);
+    if (translated) throw translated;
+    throw error;
+  }
+}
+
+/**
+ * cancelByAdmin(reason, adminId) — Sequence 9.1b 2.6 → 2.7, State Machine 9.3a (→ Cancelled).
+ * Slot dikembalikan Available, atau tetap Blocked bila fasilitas sedang non-aktif (PRD 4.6).
+ */
+export async function cancelByAdmin(
+  admin: AdminActor,
+  bookingId: string,
+  reason: string,
+  now: Date = new Date(),
+): Promise<AdminActionResult> {
+  assertAdmin(admin);
+  const actionReason = requireReason(reason);
+
+  return db.transaction(async (tx) => {
+    const [booking] = await tx.select().from(bookings).where(eq(bookings.bookingId, bookingId)).for("update");
+    if (!booking) throw new BookingError("NOT_FOUND", "Booking tidak ditemukan.");
+    const schedule = await lockSlot(tx, booking.scheduleId);
+    const facility = await getFacility(tx, booking.facilityId);
+    if (!schedule || !facility) throw new BookingError("NOT_FOUND", "Data slot booking tidak ditemukan.");
+
+    if (!CANCELLABLE_STATUSES.includes(booking.bookingStatus)) {
+      throw new BookingError(
+        "NOT_CANCELLABLE",
+        `Booking ${booking.bookingId} berstatus ${booking.bookingStatus} sehingga tidak dapat dibatalkan.`,
+      );
+    }
+    if (hasReachedJakarta(schedule.date, schedule.endTime, now)) {
+      throw new BookingError("BOOKING_ENDED", `Booking ${booking.bookingId} sudah selesai sehingga tidak dapat dibatalkan.`);
+    }
+
+    await tx
+      .update(bookings)
+      .set({ bookingStatus: "Cancelled", actionReason, modifiedBy: admin.userId })
+      .where(eq(bookings.bookingId, booking.bookingId));
+    await updateSlotStatus(tx, schedule.scheduleId, facility.status === "Active" ? "Available" : "Blocked");
+
+    return {
+      bookingId: booking.bookingId,
+      summary: `${facility.facilityName}, ${formatDateId(schedule.date)} ${slotLabel(schedule)}`,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Daftar booking lintas pengguna untuk /admin/bookings (UC-09)
+// ---------------------------------------------------------------------------
+export const ADMIN_BOOKING_STATUS_FILTERS = ["All", "Confirmed", "Modified", "Cancelled", "Completed", "Rejected"] as const;
+export type AdminBookingStatusFilter = (typeof ADMIN_BOOKING_STATUS_FILTERS)[number];
+
+export type AdminBookingFilters = {
+  status: AdminBookingStatusFilter;
+  facilityId: string | null;
+  query: string;
+};
+
+export type AdminBookingItem = {
+  bookingId: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  facilityId: string;
+  facilityName: string;
+  facilityStatus: SportsFacility["status"];
+  date: string;
+  startTime: string;
+  endTime: string;
+  bookingStatus: BookingStatus;
+  createdAt: Date;
+  actionReason: string | null;
+  modifiedByName: string | null;
+  canManage: boolean;
+};
+
+export const ADMIN_BOOKING_LIST_LIMIT = 200;
+
+export async function listAdminBookings(
+  filters: AdminBookingFilters,
+  now: Date = new Date(),
+): Promise<{ items: AdminBookingItem[]; total: number; counts: Record<BookingStatus, number> }> {
+  const owner = alias(users, "owner");
+  const modifier = alias(users, "modifier");
+  const conditions: (SQL | undefined)[] = [];
+  if (filters.status !== "All") conditions.push(eq(bookings.bookingStatus, filters.status));
+  if (filters.facilityId) conditions.push(eq(bookings.facilityId, filters.facilityId));
+  const query = filters.query.trim();
+  if (query) {
+    const pattern = `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    conditions.push(or(ilike(bookings.bookingId, pattern), ilike(owner.name, pattern), ilike(owner.binusId, pattern)));
+  }
+  const where = and(...conditions);
+
+  const rows = await db
+    .select({
+      bookingId: bookings.bookingId,
+      userId: bookings.userId,
+      userName: owner.name,
+      userRole: owner.role,
+      facilityId: bookings.facilityId,
+      facilityName: sportsFacilities.facilityName,
+      facilityStatus: sportsFacilities.status,
+      date: schedules.date,
+      startTime: schedules.startTime,
+      endTime: schedules.endTime,
+      bookingStatus: bookings.bookingStatus,
+      createdAt: bookings.createdAt,
+      actionReason: bookings.actionReason,
+      modifiedByName: modifier.name,
+    })
+    .from(bookings)
+    .innerJoin(owner, eq(bookings.userId, owner.userId))
+    .innerJoin(schedules, eq(bookings.scheduleId, schedules.scheduleId))
+    .innerJoin(sportsFacilities, eq(bookings.facilityId, sportsFacilities.facilityId))
+    .leftJoin(modifier, eq(bookings.modifiedBy, modifier.userId))
+    .where(where)
+    .orderBy(desc(schedules.date), desc(schedules.startTime), desc(bookings.createdAt))
+    .limit(ADMIN_BOOKING_LIST_LIMIT);
+
+  const [totalRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(bookings)
+    .innerJoin(owner, eq(bookings.userId, owner.userId))
+    .where(where);
+
+  const countRows = await db
+    .select({ status: bookings.bookingStatus, count: sql<number>`count(*)::int` })
+    .from(bookings)
+    .groupBy(bookings.bookingStatus);
+  const counts = { Pending: 0, Confirmed: 0, Modified: 0, Cancelled: 0, Completed: 0, Rejected: 0 } as Record<BookingStatus, number>;
+  for (const row of countRows) counts[row.status] = Number(row.count);
+
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      canManage: CANCELLABLE_STATUSES.includes(row.bookingStatus) && !hasReachedJakarta(row.date, row.endTime, now),
+    })),
+    total: Number(totalRow?.count ?? 0),
+    counts,
   };
 }

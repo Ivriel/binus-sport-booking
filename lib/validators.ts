@@ -87,3 +87,86 @@ export const cancelBookingSchema = z.object({
 
 export type BookingRequestInput = z.infer<typeof bookingRequestSchema>;
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
+
+// ---------------------------------------------------------------------------
+// Tahap 3 — Portal Admin & Facility Manager (UC-08 s.d. UC-11)
+// ---------------------------------------------------------------------------
+/** Batas jam operasional Sports and Multipurpose Hall (06:00–19:00 WIB); jam bulat agar slot tepat 1 jam. */
+export const OPERATING_HOUR_OPTIONS = Array.from(
+  { length: 14 },
+  (_, index) => `${String(6 + index).padStart(2, "0")}:00`,
+) as [string, ...string[]];
+
+const FACILITY_ID_RE = /^FAC-\d{2,}$/;
+const REASON_REQUIRED = "Reason is required — alasan wajib diisi (FR-10).";
+
+const operatingHourSchema = z.enum(OPERATING_HOUR_OPTIONS, {
+  error: "Pilih jam bulat antara 06:00 dan 19:00.",
+});
+
+/** UC-08 addFacility / updateFacility + setOperatingSchedule. */
+export const facilityFormSchema = z
+  .object({
+    facilityName: z
+      .string({ error: "Nama fasilitas wajib diisi." })
+      .trim()
+      .min(3, "Nama fasilitas minimal 3 karakter.")
+      .max(100, "Nama fasilitas maksimal 100 karakter."),
+    operatingStartTime: operatingHourSchema,
+    operatingEndTime: operatingHourSchema,
+  })
+  .refine((value) => value.operatingStartTime < value.operatingEndTime, {
+    error: "Jam tutup harus setelah jam buka (minimal 1 slot 1 jam).",
+    path: ["operatingEndTime"],
+  });
+
+export const facilityIdSchema = z
+  .string({ error: "Fasilitas tidak valid." })
+  .trim()
+  .regex(FACILITY_ID_RE, "Fasilitas tidak valid.");
+
+/** UC-08 setStatus (State Machine 9.3b). */
+export const facilityStatusSchema = z.object({
+  facilityId: facilityIdSchema,
+  status: z.enum(["Active", "Maintenance", "Cleaning", "Inactive"], { error: "Status fasilitas tidak dikenal." }),
+});
+
+/** FR-10: actionReason wajib, tidak boleh kosong setelah trim. */
+export const actionReasonSchema = z
+  .string({ error: REASON_REQUIRED })
+  .trim()
+  .min(1, REASON_REQUIRED)
+  .max(500, "Alasan maksimal 500 karakter.");
+
+/** UC-09 modifyByAdmin. */
+export const adminModifyBookingSchema = z.object({
+  bookingId: cancelBookingSchema.shape.bookingId,
+  newScheduleId: bookingRequestSchema.shape.scheduleId,
+  actionReason: actionReasonSchema,
+});
+
+/** UC-10 cancelByAdmin. */
+export const adminCancelBookingSchema = z.object({
+  bookingId: cancelBookingSchema.shape.bookingId,
+  actionReason: actionReasonSchema,
+});
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** UC-11 permintaan laporan (generate / simpan / export). */
+export const reportRequestSchema = z.discriminatedUnion("reportType", [
+  z.object({
+    reportType: z.literal("DailyReservation"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal laporan tidak valid."),
+  }),
+  z.object({
+    reportType: z.literal("MonthlyUtilization"),
+    month: z.string().regex(MONTH_RE, "Bulan laporan tidak valid."),
+  }),
+]);
+
+export type FacilityFormInput = z.infer<typeof facilityFormSchema>;
+export type FacilityStatusInput = z.infer<typeof facilityStatusSchema>;
+export type AdminModifyBookingInput = z.infer<typeof adminModifyBookingSchema>;
+export type AdminCancelBookingInput = z.infer<typeof adminCancelBookingSchema>;
+export type ReportRequestInput = z.infer<typeof reportRequestSchema>;
